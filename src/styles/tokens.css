@@ -1,0 +1,72 @@
+
+:root {
+  color-scheme: light dark;
+
+  
+  --color-page: light-dark(#F2F2F7, #000000);
+  --color-surface: light-dark(#FFFFFF, #1C1C1E);
+  --color-fill: light-dark(#E5E5EA, #2C2C2E);
+  --color-text: light-dark(#000000, #FFFFFF);
+  --color-text-quiet: light-dark(#6C6C70, #AEAEB2);
+  --color-separator: light-dark(#D1D1D6, #3A3A3C);
+  --color-field-border: light-dark(#8E8E93, #8E8E93);
+  --color-action: light-dark(#1E6EF4, #5CB8FF);
+  --color-on-action: light-dark(#FFFFFF, #000000);
+  --color-legal-text: light-dark(#C55300, #FFA056);
+  --color-approved-text: light-dark(#008932, #4AD968);
+  --color-error-text: light-dark(#E9152D, #FF6165);
+
+
+  --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --font-size-large-title: 2.125rem;   
+  --line-height-large-title: 2.5625rem; 
+  --font-weight-large-title: 700;
+
+  --font-size-title: 1.375rem;   
+  --line-height-title: 1.75rem;  
+  --font-weight-title: 700;
+
+  --font-size-headline: 1.0625rem; 
+  --line-height-headline: 1.375rem; 
+  --font-weight-headline: 600;
+
+  --font-size-body: 1.0625rem;   
+  --line-height-body: 1.375rem;  
+  --font-weight-body: 400;
+
+  --font-size-subhead: 0.9375rem; 
+  --line-height-subhead: 1.25rem; 
+  --font-weight-subhead: 400;
+
+  --font-size-footnote: 0.8125rem;  
+  --line-height-footnote: 1.125rem; 
+  --font-weight-footnote: 400;
+
+  
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+
+  
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+  --control-size: 44px;
+  --focus-ring-width: 3px;
+
+
+  --duration-fast: 150ms; 
+  --duration-slow: 250ms; 
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-slow: 0ms;
+  }
+}
