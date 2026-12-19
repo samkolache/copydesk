@@ -1,0 +1,102 @@
+.button {
+    display: inline-grid;
+    place-items: center;
+
+    min-height: var(--control-size);
+    min-width: var(--control-size);
+    padding: var(--button-padding-y) var(--button-padding-x);
+
+    border-radius: var(--radius-button);
+
+    font-family: inherit;
+    font-size: var(--font-size-headline);
+    line-height: var(--button-line-height);
+    font-weight: var(--button-font-weight);
+    border: 1px solid transparent;
+    
+    cursor: pointer;
+
+    transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast);
+}
+
+.button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+
+.main {
+    background-color: var(--color-action);
+    color: var(--color-on-action);
+}
+
+.main:hover:not(:disabled) {
+    background-color: var(--color-action-hover);
+}
+
+
+.main:active:not(:disabled) {
+    background-color: var(--color-action-pressed);
+}
+
+.secondary {
+    background-color: transparent;
+    border-color: var(--color-action-text);
+    color: var(--color-action-text);
+}
+
+.secondary:hover:not(:disabled) {
+    background-color: var(--color-action-hover);
+    border-color: var(--color-action-hover);
+    color: var(--color-on-action);
+}
+
+.secondary:active:not(:disabled) {
+    background-color: var(--color-action-pressed);
+    border-color: var(--color-action-pressed);
+    color: var(--color-on-action);
+}
+
+.quiet {
+    background: transparent;
+    color: var(--color-text);
+}
+
+.quiet:hover:not(:disabled) {
+    background-color: var(--color-fill);
+}
+
+.quiet:active:not(:disabled) {
+    background-color: var(--color-fill-hover);
+}
+
+/* Both labels share one grid cell, so the button never gets narrower */
+.label,
+.hiddenLabel,
+.loadingContent {
+    grid-area: 1 / 1;
+}
+
+.hiddenLabel {
+    visibility: hidden;
+}
+
+.loadingContent {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+}
+
+.spinner {
+    width: 1em;
+    height: 1em;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: var(--radius-pill);
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner { animation: none; }
+}
