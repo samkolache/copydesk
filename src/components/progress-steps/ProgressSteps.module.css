@@ -1,0 +1,119 @@
+/* Equal columns: every step is as wide as the widest one, and they shrink together */
+.steps {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    font-size: var(--font-size-footnote);
+    line-height: var(--line-height-footnote);
+    font-weight: var(--font-weight-footnote);
+}
+
+.step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-8);
+    min-width: 0;
+}
+
+/* The line leading to a step, from the circle before it. It stops short of both, to leave room for the glow. */
+.step + .step::before {
+    --line-inset: calc(var(--step-size) / 2 + var(--step-glow-width));
+
+    content: "";
+    position: absolute;
+    top: calc((var(--step-size) - var(--step-line-width)) / 2);
+    left: calc(-50% + var(--line-inset));
+    right: calc(50% + var(--line-inset));
+    border-top: var(--step-line-width) solid var(--color-action);
+
+    transition: border-color var(--duration-slow);
+}
+
+.circle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--step-size);
+    height: var(--step-size);
+
+    border: var(--step-line-width) solid var(--color-action);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-surface);
+    font-weight: var(--font-weight-headline);
+
+    transition:
+        background-color var(--duration-slow),
+        border-color var(--duration-slow),
+        box-shadow var(--duration-slow),
+        color var(--duration-slow);
+}
+
+.check {
+    width: var(--space-16);
+    height: var(--space-16);
+    stroke-width: 3;
+}
+
+.label {
+    max-width: 100%;
+    padding: 0 var(--space-4);
+    color: var(--color-text);
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    transition: color var(--duration-slow);
+}
+
+/* Saves room for the bold label, so nothing moves when a step becomes current */
+.label::after {
+    content: attr(data-label);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: var(--font-weight-title);
+}
+
+/* Screen readers only */
+.spoken {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.done .circle {
+    background-color: var(--color-action);
+    color: var(--color-on-action);
+}
+
+.current .circle {
+    color: var(--color-action-text);
+    box-shadow: 0 0 0 var(--step-glow-width) var(--color-brand-tint);
+}
+
+.current .label {
+    font-weight: var(--font-weight-title);
+}
+
+.notStarted .circle {
+    border-color: var(--color-text-quiet);
+    color: var(--color-text-quiet);
+}
+
+.notStarted .label {
+    color: var(--color-text-quiet);
+}
+
+.step.notStarted::before {
+    border-color: var(--color-separator);
+}
