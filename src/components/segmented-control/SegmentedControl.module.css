@@ -1,0 +1,155 @@
+.group {
+    position: relative;
+    width: fit-content;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.regular {
+    --height: var(--track-height);
+    --gap: var(--track-padding);
+    --padding-x: var(--segment-padding-x);
+
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
+    font-weight: var(--font-weight-body);
+}
+
+.small {
+    --height: var(--track-height-small);
+    --gap: var(--track-padding-small);
+    --padding-x: var(--segment-padding-x-small);
+
+    font-size: var(--font-size-subhead);
+    line-height: var(--line-height-subhead);
+    font-weight: var(--font-weight-subhead);
+}
+
+.label {
+    padding: 0 0 var(--space-8);
+    color: var(--color-text-quiet);
+
+    font-size: var(--font-size-footnote);
+    line-height: var(--line-height-footnote);
+    font-weight: var(--font-weight-footnote);
+}
+
+/* Screen readers only */
+.hiddenLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.track {
+    position: relative;
+    display: flex;
+    min-height: var(--height);
+    padding: 0 var(--gap);
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    border-radius: var(--radius-pill);
+    background-color: var(--color-track);
+}
+
+/* Hidden until it is measured, so it never slides in on first load */
+.pill {
+    display: none;
+    position: absolute;
+    top: var(--gap);
+    bottom: var(--gap);
+    left: 0;
+    width: var(--pill-width);
+    transform: translateX(var(--pill-x));
+
+    border-radius: var(--radius-pill);
+    background-color: var(--color-text);
+
+    transition: transform var(--duration-slow), width var(--duration-slow);
+}
+
+.track[data-ready] .pill {
+    display: block;
+}
+
+/* As tall as the track, so the whole height is clickable */
+.option {
+    position: relative;
+    display: grid;
+    flex: none;
+    min-width: var(--control-size);
+    padding: var(--gap) 0;
+}
+
+/* Invisible but still there, so clicks, focus and arrow keys stay native */
+.input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.text {
+    display: grid;
+    place-items: center;
+    padding: 0 var(--padding-x);
+
+    border-radius: var(--radius-pill);
+    color: var(--color-track-text);
+    white-space: nowrap;
+
+    transition: color var(--duration-slow);
+}
+
+.option:hover .text {
+    color: var(--color-text);
+}
+
+.input:checked + .text {
+    color: var(--color-surface);
+}
+
+/* Stands in for the pill until it is measured */
+.track:not([data-ready]) .input:checked + .text {
+    background-color: var(--color-text);
+}
+
+/* The normal focus ring. It sits closer on small, so the track doesn't cut it off. */
+.input:focus-visible + .text {
+    outline: var(--focus-ring-width) solid var(--color-action);
+    outline-offset: min(2px, var(--gap) - var(--focus-ring-width));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .track[data-ready] {
+        scroll-behavior: smooth;
+    }
+}
+
+/* High contrast mode removes backgrounds, so use the system's own picked colors */
+@media (forced-colors: active) {
+    .pill,
+    .input:checked + .text {
+        forced-color-adjust: none;
+    }
+
+    .pill,
+    .track:not([data-ready]) .input:checked + .text {
+        background-color: Highlight;
+    }
+
+    .input:checked + .text {
+        color: HighlightText;
+    }
+}
