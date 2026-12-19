@@ -1,3 +1,5 @@
+@import "../styles/tokens.css";
+
 *,
 *::before,
 *::after {
@@ -8,4 +10,20 @@ html,
 body {
   margin: 0;
   padding: 0;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  font-weight: var(--font-weight-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One focus ring for every element; only shows for keyboard focus */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: 2px;
 }
