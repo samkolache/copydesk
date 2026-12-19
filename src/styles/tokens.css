@@ -25,6 +25,8 @@
   --color-error-text: light-dark(#D70F26, #FF4245);
   --color-badge: light-dark(#EFEFEF, #3A3A3C);
   --color-badge-text: light-dark(#424245, #F5F5F7);
+  --color-track: light-dark(#E8E8ED, #2C2C2E);
+  --color-track-text: light-dark(#2E2E2F, #D1D1D6);
   --color-brand-tint: color-mix(in srgb, var(--color-action-text) 8%, var(--color-surface));
   --color-legal-tint: color-mix(in srgb, var(--color-legal-text) 8%, var(--color-surface));
   --color-approved-tint: color-mix(in srgb, var(--color-approved-text) 8%, var(--color-surface));
@@ -91,6 +93,12 @@
   --field-padding-x: 18px;
   --field-padding-y: 22px;
   --field-ring-width: 4px;
+  --track-height: 56px;
+  --track-height-small: 44px;
+  --track-padding: 6px;
+  --track-padding-small: 4px;
+  --segment-padding-x: 24px;
+  --segment-padding-x-small: 14px;
 
 
   --duration-fast: 150ms; 
