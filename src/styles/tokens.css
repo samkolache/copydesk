@@ -3,18 +3,23 @@
   color-scheme: light dark;
 
   
-  --color-page: light-dark(#F2F2F7, #000000);
+  --color-page: light-dark(#F5F5F7, #000000);
   --color-surface: light-dark(#FFFFFF, #1C1C1E);
   --color-fill: light-dark(#E5E5EA, #2C2C2E);
-  --color-text: light-dark(#000000, #FFFFFF);
-  --color-text-quiet: light-dark(#6C6C70, #AEAEB2);
-  --color-separator: light-dark(#D1D1D6, #3A3A3C);
+  --color-text: light-dark(#1D1D1F, #F5F5F7);
+  --color-text-quiet: light-dark(#6E6E73, #8E8E93);
+  --color-separator: light-dark(#D2D2D7, #3A3A3C);
   --color-field-border: light-dark(#8E8E93, #8E8E93);
-  --color-action: light-dark(#1E6EF4, #5CB8FF);
-  --color-on-action: light-dark(#FFFFFF, #000000);
-  --color-legal-text: light-dark(#C55300, #FFA056);
-  --color-approved-text: light-dark(#008932, #4AD968);
-  --color-error-text: light-dark(#E9152D, #FF6165);
+  --color-action: light-dark(#0071E3, #0071E3);
+  --color-action-hover: light-dark(#006EDB, #006EDB);
+  --color-action-pressed: light-dark(#0062C4, #0062C4);
+  --color-action-text: light-dark(#0066D1, #3D9BFF);
+  --color-fill-hover: light-dark(#D1D1D6, #3A3A3C);
+  --color-fill-pressed: light-dark(#C7C7CC, #48484A);
+  --color-on-action: light-dark(#FFFFFF, #FFFFFF);
+  --color-legal-text: light-dark(#B84D00, #FF9230);
+  --color-approved-text: light-dark(#007A2C, #30D158);
+  --color-error-text: light-dark(#D70F26, #FF4245);
 
 
   --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -56,6 +61,11 @@
   --radius-control: 8px;
   --radius-card: 12px;
   --radius-pill: 999px;
+  --radius-button: 980px;
+  --button-padding-x: 21px;
+  --button-padding-y: 11px;
+  --button-line-height: 1.25rem;
+  --button-font-weight: 400;
   --control-size: 44px;
   --focus-ring-width: 3px;
 
