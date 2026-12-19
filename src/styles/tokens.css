@@ -99,6 +99,9 @@
   --track-padding-small: 4px;
   --segment-padding-x: 24px;
   --segment-padding-x-small: 14px;
+  --step-size: 28px;
+  --step-line-width: 2px;
+  --step-glow-width: 4px;
 
 
   --duration-fast: 150ms; 
