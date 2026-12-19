@@ -1,0 +1,194 @@
+.field {
+    min-width: 0;
+}
+
+/* Row 1 is the small label's space, row 2 is the text */
+.box {
+    --label-top: var(--space-8);
+    --label-shift: var(--space-8);
+
+    position: relative;
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr);
+    min-height: var(--field-height);
+    padding: var(--label-top) var(--field-padding-x) var(--space-8);
+
+    border: 1px solid var(--color-field-border);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
+    font-weight: var(--font-weight-body);
+    overflow-wrap: anywhere;
+
+    transition: border-color var(--duration-fast), background-color var(--duration-fast);
+}
+
+/* The small label ends exactly where the top padding does. max() keeps it off the border at large text sizes. */
+.multiline {
+    --label-top: max(var(--space-4), var(--field-padding-y) - var(--line-height-caption));
+    --label-shift: var(--line-height-caption);
+
+    min-height: var(--field-area-height);
+    padding-bottom: var(--field-padding-y);
+}
+
+/* Hidden copies hold space for the small and full-size label, so the box never changes size on focus */
+.box::before,
+.box::after {
+    content: attr(data-label);
+    visibility: hidden;
+}
+
+.box::before {
+    grid-area: 1 / 1;
+    font-size: var(--font-size-caption);
+    line-height: var(--line-height-caption);
+}
+
+.box::after {
+    grid-area: 1 / 1 / -1 / -1;
+    padding-block: var(--label-shift);
+}
+
+.multiline::after {
+    padding-bottom: 0;
+}
+
+/* The label fills the box, so a click anywhere focuses the field */
+.label {
+    position: absolute;
+    inset: 0;
+    padding: calc(var(--label-top) + var(--label-shift)) var(--field-padding-x) 0;
+    color: var(--color-text-quiet);
+    cursor: text;
+
+    transition: padding-top var(--duration-fast), font-size var(--duration-fast), line-height var(--duration-fast);
+}
+
+.box:focus-within .label,
+.box[data-filled="true"] .label,
+.box:has(.control:autofill) .label {
+    padding-top: var(--label-top);
+    font-size: var(--font-size-caption);
+    line-height: var(--line-height-caption);
+}
+
+.control {
+    position: relative;
+    grid-area: 2 / 1;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    appearance: none;
+}
+
+input.control {
+    height: var(--line-height-body);
+}
+
+/* The box shows focus instead */
+.control:focus-visible {
+    outline: none;
+}
+
+/* The hidden copy and the textarea share one cell, so the textarea is always as tall as its text */
+.grow {
+    grid-area: 2 / 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.grow::after {
+    content: attr(data-value) " ";
+    visibility: hidden;
+}
+
+.grow::after,
+.grow .control {
+    grid-area: 1 / 1;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.grow .control {
+    overflow: hidden;
+    resize: none;
+}
+
+/* An outline, not a shadow, so it still shows in high contrast mode */
+.box:focus-within {
+    border-color: var(--color-action);
+    outline: var(--field-ring-width) solid var(--color-field-ring);
+}
+
+.field[data-error="true"] .box {
+    border-color: var(--color-error-text);
+    background-color: var(--color-error-surface);
+}
+
+.field[data-error="true"] .label,
+.field[data-error="true"] .message {
+    color: var(--color-error-text);
+}
+
+.box:has(.control:disabled) {
+    opacity: 0.4;
+}
+
+.box:has(.control:disabled) .label,
+.control:disabled {
+    cursor: not-allowed;
+}
+
+.below {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-12);
+    color: var(--color-text-quiet);
+
+    font-size: var(--font-size-caption);
+    line-height: var(--line-height-caption);
+}
+
+.message {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.message:not(:empty),
+.count {
+    padding-top: var(--space-8);
+}
+
+.count {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.over {
+    color: var(--color-error-text);
+}
+
+/* Screen readers only */
+.status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

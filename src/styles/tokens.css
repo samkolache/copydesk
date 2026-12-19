@@ -11,7 +11,8 @@
   --color-separator: light-dark(#D2D2D7, #3A3A3C);
   --color-divider: light-dark(#E8E8ED, #3A3A3C);
   --color-inset: light-dark(#F5F5F7, #242426);
-  --color-field-border: light-dark(#8E8E93, #8E8E93);
+  --color-field-border: light-dark(#D2D2D7, #48484A);
+  --color-field-ring: light-dark(#66B1FC, #3D9BFF);
   --color-action: light-dark(#0071E3, #0071E3);
   --color-action-hover: light-dark(#006EDB, #006EDB);
   --color-action-pressed: light-dark(#0062C4, #0062C4);
@@ -22,6 +23,7 @@
   --color-legal-text: light-dark(#B84D00, #FF9230);
   --color-approved-text: light-dark(#007A2C, #30D158);
   --color-error-text: light-dark(#D70F26, #FF4245);
+  --color-error-surface: light-dark(#FFF2F4, #2E1F21);
 
 
   --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -50,6 +52,9 @@
   --line-height-footnote: 1.125rem; 
   --font-weight-footnote: 400;
 
+  --font-size-caption: 0.75rem;
+  --line-height-caption: 1rem;
+
   
   --space-4: 4px;
   --space-8: 8px;
@@ -61,7 +66,7 @@
   --space-48: 48px;
 
   
-  --radius-control: 8px;
+  --radius-control: 12px;
   --radius-card: 14px;
   --radius-inset: 12px;
   --radius-pill: 999px;
@@ -72,6 +77,11 @@
   --button-font-weight: 400;
   --control-size: 44px;
   --focus-ring-width: 3px;
+  --field-height: 56px;
+  --field-area-height: 100px;
+  --field-padding-x: 18px;
+  --field-padding-y: 22px;
+  --field-ring-width: 4px;
 
 
   --duration-fast: 150ms; 
