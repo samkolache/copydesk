@@ -1,0 +1,39 @@
+.row {
+    composes: card from "../card/Card.module.css";
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-16);
+
+    width: 100%;
+    padding: var(--space-16) var(--space-20);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--duration-fast);
+}
+
+.row:hover {
+    border-color: var(--color-action);
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.name {
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
+    font-weight: var(--font-weight-headline);
+}
+
+.line {
+    color: var(--color-text-quiet);
+    font-size: var(--font-size-footnote);
+    line-height: var(--line-height-footnote);
+    font-weight: var(--font-weight-footnote);
+}
