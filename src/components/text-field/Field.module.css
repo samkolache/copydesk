@@ -19,7 +19,7 @@
     color: var(--color-text);
 
     font-size: var(--font-size-body);
-    line-height: var(--line-height-body);
+    line-height: var(--field-line-height);
     font-weight: var(--font-weight-body);
     overflow-wrap: anywhere;
 
@@ -94,7 +94,7 @@
 }
 
 input.control {
-    height: var(--line-height-body);
+    height: var(--field-line-height);
 }
 
 /* The box shows focus instead */
