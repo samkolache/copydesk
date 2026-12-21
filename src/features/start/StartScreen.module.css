@@ -1,0 +1,26 @@
+.screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-32);
+    max-width: var(--content-width);
+    margin-inline: auto;
+    padding: var(--space-48) var(--space-20);
+}
+
+.intro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--font-size-large-title);
+    line-height: var(--line-height-large-title);
+    font-weight: var(--font-weight-large-title);
+}
+
+.lead {
+    margin: 0;
+    color: var(--color-text-quiet);
+}

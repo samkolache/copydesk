@@ -2,7 +2,6 @@
 import type {ComponentProps} from "react"
 import Badge from "../badge/Badge";
 import styles from "./PageRow.module.css"
-import { Page } from "playwright/test";
 
 type BadgeType = ComponentProps<typeof Badge>["type"];
 
