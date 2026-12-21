@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import NewPageForm from "./NewPageForm";
 
-const nameField = () => screen.getByRole("textbox", { name: /Product name/ });
-const ideaField = () => screen.queryByRole("textbox", { name: /What is great about it/ });
-const submit = () => fireEvent.submit(nameField().closest("form")!);
+const headlineField = () => screen.getByRole("textbox", { name: /Headline/ });
+const detailField = () => screen.queryByRole("textbox", { name: /What is great about it/ });
+const submit = () => fireEvent.submit(headlineField().closest("form")!);
 
 // jsdom has no ResizeObserver, which SegmentedControl uses to place its pill
 beforeEach(() => {
@@ -20,17 +20,50 @@ afterEach(() => {
 });
 
 describe("NewPageForm", () => {
+    it("starts with Newsroom post picked and explains it", () => {
+        render(<NewPageForm />);
+        const newsroom = screen.getByRole("radio", { name: "Newsroom post" });
+        expect(newsroom).toBeChecked();
+        expect(screen.getByRole("group", { name: "What are you writing?" })).toHaveAccessibleDescription(
+            "News about a product. Facts first, a quote, then price and availability.",
+        );
+        expect(detailField()).toBeInTheDocument();
+    });
+
+    it("changes the line and the second field for Story", () => {
+        render(<NewPageForm />);
+        fireEvent.click(screen.getByRole("radio", { name: "Story" }));
+        expect(screen.getByRole("group", { name: "What are you writing?" })).toHaveAccessibleDescription(
+            "Told through people. Warm, personal, no prices or sales talk.",
+        );
+        expect(detailField()).not.toBeInTheDocument();
+        expect(screen.getByRole("textbox", { name: /What is the story/ })).toBeInTheDocument();
+        expect(headlineField()).toBeInTheDocument();
+    });
+
+    it("logs the kind with what was typed", () => {
+        const log = vi.spyOn(console, "log").mockImplementation(() => {});
+        render(<NewPageForm />);
+        fireEvent.click(screen.getByRole("radio", { name: "Story" }));
+        fireEvent.change(headlineField(), { target: { value: "Night shift" } });
+        fireEvent.change(screen.getByRole("textbox", { name: /What is the story/ }), {
+            target: { value: "A nurse and her lamp" },
+        });
+        submit();
+        expect(log).toHaveBeenCalledWith({ kind: "story", mode: "ai", headline: "Night shift", detail: "A nurse and her lamp" });
+    });
+
     it("starts with AI writes a draft picked", () => {
         render(<NewPageForm />);
         expect(screen.getByRole("radio", { name: "AI writes a draft" })).toBeChecked();
-        expect(ideaField()).toBeInTheDocument();
+        expect(detailField()).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Write my draft" })).toBeInTheDocument();
     });
 
-    it("hides the idea field and changes the button for I'll write it", () => {
+    it("hides the second field and changes the button for I'll write it", () => {
         render(<NewPageForm />);
         fireEvent.click(screen.getByRole("radio", { name: "I'll write it" }));
-        expect(ideaField()).not.toBeInTheDocument();
+        expect(detailField()).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Open a blank page" })).toBeInTheDocument();
     });
 
@@ -39,51 +72,51 @@ describe("NewPageForm", () => {
         const button = screen.getByRole("button", { name: "Write my draft" });
         expect(button).toBeDisabled();
 
-        fireEvent.change(nameField(), { target: { value: "Aura Lamp" } });
+        fireEvent.change(headlineField(), { target: { value: "Aura Lamp" } });
         expect(button).toBeDisabled();
 
-        fireEvent.change(ideaField()!, { target: { value: "Wakes you up gently" } });
+        fireEvent.change(detailField()!, { target: { value: "Wakes you up gently" } });
         expect(button).toBeEnabled();
     });
 
     it("stays disabled when fields only have spaces", () => {
         render(<NewPageForm />);
-        fireEvent.change(nameField(), { target: { value: "   " } });
-        fireEvent.change(ideaField()!, { target: { value: "   " } });
+        fireEvent.change(headlineField(), { target: { value: "   " } });
+        fireEvent.change(detailField()!, { target: { value: "   " } });
         expect(screen.getByRole("button", { name: "Write my draft" })).toBeDisabled();
     });
 
     it("stays disabled when a field is over its limit", () => {
         render(<NewPageForm />);
-        fireEvent.change(nameField(), { target: { value: "x".repeat(31) } });
-        fireEvent.change(ideaField()!, { target: { value: "Wakes you up gently" } });
+        fireEvent.change(headlineField(), { target: { value: "x".repeat(31) } });
+        fireEvent.change(detailField()!, { target: { value: "Wakes you up gently" } });
         expect(screen.getByRole("button", { name: "Write my draft" })).toBeDisabled();
     });
 
-    it("only needs the name for I'll write it", () => {
+    it("only needs the headline for I'll write it", () => {
         render(<NewPageForm />);
         fireEvent.click(screen.getByRole("radio", { name: "I'll write it" }));
-        fireEvent.change(nameField(), { target: { value: "Aura Lamp" } });
+        fireEvent.change(headlineField(), { target: { value: "Aura Lamp" } });
         expect(screen.getByRole("button", { name: "Open a blank page" })).toBeEnabled();
     });
 
     it("logs what was typed, trimmed, on submit", () => {
         const log = vi.spyOn(console, "log").mockImplementation(() => {});
         render(<NewPageForm />);
-        fireEvent.change(nameField(), { target: { value: " Aura Lamp " } });
-        fireEvent.change(ideaField()!, { target: { value: "Wakes you up gently" } });
+        fireEvent.change(headlineField(), { target: { value: " Aura Lamp " } });
+        fireEvent.change(detailField()!, { target: { value: "Wakes you up gently" } });
         submit();
-        expect(log).toHaveBeenCalledWith({ mode: "ai", name: "Aura Lamp", idea: "Wakes you up gently" });
+        expect(log).toHaveBeenCalledWith({ kind: "newsroom", mode: "ai", headline: "Aura Lamp", detail: "Wakes you up gently" });
     });
 
-    it("does not log the hidden idea field for I'll write it", () => {
+    it("does not log the hidden second field for I'll write it", () => {
         const log = vi.spyOn(console, "log").mockImplementation(() => {});
         render(<NewPageForm />);
-        fireEvent.change(ideaField()!, { target: { value: "Left over" } });
+        fireEvent.change(detailField()!, { target: { value: "Left over" } });
         fireEvent.click(screen.getByRole("radio", { name: "I'll write it" }));
-        fireEvent.change(nameField(), { target: { value: "Aura Lamp" } });
+        fireEvent.change(headlineField(), { target: { value: "Aura Lamp" } });
         submit();
-        expect(log).toHaveBeenCalledWith({ mode: "self", name: "Aura Lamp" });
+        expect(log).toHaveBeenCalledWith({ kind: "newsroom", mode: "self", headline: "Aura Lamp" });
     });
 
     it("does nothing on submit when not ready", () => {
