@@ -1,0 +1,36 @@
+.banner {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: var(--space-12) var(--space-16);
+    border-radius: var(--radius-inset);
+
+    font-size: var(--font-size-subhead);
+    line-height: var(--line-height-subhead);
+    font-weight: var(--font-weight-subhead);
+    overflow-wrap: anywhere;
+}
+
+.banner:empty {
+    padding: 0;
+}
+
+.primary {
+    background-color: var(--color-brand-tint);
+    color: var(--color-action-text);
+}
+
+.success {
+    background-color: var(--color-approved-tint);
+    color: var(--color-approved-text);
+}
+
+.warning {
+    background-color: var(--color-legal-tint);
+    color: var(--color-legal-text);
+}
+
+.error {
+    background-color: var(--color-error-tint);
+    color: var(--color-error-text);
+}
