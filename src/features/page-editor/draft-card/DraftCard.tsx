@@ -1,10 +1,18 @@
 import { Card } from "@/components/card/Card";
+import Banner from "@/components/banner/Banner";
+import Button from "@/components/button/Button";
 import type { Part } from "@/lib/draft/parseDraft";
 import { toBlocks, type Block } from "./toBlocks";
 import styles from "./DraftCard.module.css";
 
+type BannerVariant = "primary" | "success" | "warning" | "error";
+
 type DraftCardProps = {
     parts: Part[];
+    kindLabel: string;
+    date: { iso: string; label: string };
+    banner: { variant: BannerVariant; text: string };
+    action?: { label: string; onClick: () => void };
 };
 
 const placeholderPattern = /(\[\[[^\]]*\]\])/;
@@ -67,7 +75,7 @@ function BlockView({ block }: { block: Block }) {
     }
 }
 
-export default function DraftCard({ parts }: DraftCardProps) {
+export default function DraftCard({ parts, kindLabel, date, banner, action }: DraftCardProps) {
     const headline = parts.find((part) => part.type === "headline");
     const subhead = parts.find((part) => part.type === "subhead");
     const body = parts.filter((part) => part.type !== "headline" && part.type !== "subhead");
@@ -75,10 +83,17 @@ export default function DraftCard({ parts }: DraftCardProps) {
     return (
         <Card className={styles.card}>
             <p className={styles.meta}>
-                <span>Press release</span>
-                <time dateTime="2026-12-21">December 21, 2026</time>
+                <span>{kindLabel}</span>
+                <time dateTime={date.iso}>{date.label}</time>
             </p>
-            <p>banner</p>
+            <div className={styles.status}>
+                <Banner variant={banner.variant}>{banner.text}</Banner>
+                {action && (
+                    <Button variant="quiet" onClick={action.onClick} className={styles.action}>
+                        {action.label}
+                    </Button>
+                )}
+            </div>
             <hgroup className={styles.titles}>
                 {headline && <h1 className={styles.headline}><WithPlaceholders text={headline.text} /></h1>}
                 {subhead && <p className={styles.subhead}><WithPlaceholders text={subhead.text} /></p>}

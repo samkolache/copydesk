@@ -49,7 +49,7 @@ describe("NewPageForm", () => {
         expect(productField()).toBeInTheDocument();
     });
 
-    it("goes to the lab with the kind and what was typed", () => {
+    it("goes to the draft page with the kind and what was typed", () => {
         render(<NewPageForm />);
         fireEvent.click(screen.getByRole("radio", { name: "Story" }));
         fireEvent.change(productField(), { target: { value: "Night shift" } });
@@ -57,7 +57,7 @@ describe("NewPageForm", () => {
             target: { value: "A nurse and her lamp" },
         });
         submit();
-        expect(push).toHaveBeenCalledWith("/lab?kind=story&product=Night+shift&detail=A+nurse+and+her+lamp");
+        expect(push).toHaveBeenCalledWith("/draft?kind=story&product=Night+shift&detail=A+nurse+and+her+lamp");
     });
 
     it("starts with AI writes a draft picked", () => {
@@ -115,7 +115,7 @@ describe("NewPageForm", () => {
         fireEvent.change(productField(), { target: { value: " Aura Lamp " } });
         fireEvent.change(detailField()!, { target: { value: "Wakes you up gently" } });
         submit();
-        expect(push).toHaveBeenCalledWith("/lab?kind=newsroom&product=Aura+Lamp&detail=Wakes+you+up+gently");
+        expect(push).toHaveBeenCalledWith("/draft?kind=newsroom&product=Aura+Lamp&detail=Wakes+you+up+gently");
         expect(getPendingFiles()).toEqual([file]);
     });
 

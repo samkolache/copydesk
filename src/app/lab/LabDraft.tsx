@@ -1,10 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useDraftStream, type DraftBrief } from "@/hooks/useDraftStream";
 import { checkDraft } from "@/lib/draft/checkDraft";
-import { readDraftEvents } from "@/lib/draft/draftEvents";
 import { findPlaceholders } from "@/lib/draft/findPlaceholders";
 import { parseDraft, type PartType } from "@/lib/draft/parseDraft";
-import { getPendingFiles } from "@/lib/draft/pendingFiles";
 
 const labels: Record<PartType, string> = {
     headline: "Headline",
@@ -19,21 +17,7 @@ const labels: Record<PartType, string> = {
     unknown: "Unknown",
 };
 
-const brokeMessage = "The connection dropped partway through. What was written so far is kept. Try again.";
-
-type LabDraftProps = {
-    kind: "newsroom" | "story";
-    product: string;
-    detail: string;
-    force?: string;
-};
-
-type State =
-    | { status: "loading" }
-    | { status: "streaming"; draft: string }
-    | { status: "done"; draft: string; stopReason: string | null }
-    | { status: "stopped"; draft: string }
-    | { status: "error"; draft: string; message: string };
+type LabDraftProps = DraftBrief;
 
 function doneMessage(stopReason: string | null) {
     if (stopReason === "max_tokens") return "The draft was cut off before the end. Try again.";
@@ -41,82 +25,10 @@ function doneMessage(stopReason: string | null) {
     return "Done";
 }
 
-export default function LabDraft({ kind, product, detail, force }: LabDraftProps) {
-    const [state, setState] = useState<State>({ status: "loading" });
-    const [attempt, setAttempt] = useState(0);
-    const controllerRef = useRef<AbortController | null>(null);
+export default function LabDraft(brief: LabDraftProps) {
+    const { state, draft, writing, stop, tryAgain } = useDraftStream(brief);
+    const { kind } = brief;
 
-    useEffect(() => {
-        const controller = new AbortController();
-        controllerRef.current = controller;
-        let draft = "";
-        let finished = false;
-
-        async function requestDraft() {
-            setState({ status: "loading" });
-
-            try {
-                const form = new FormData();
-                form.append("kind", kind);
-                form.append("product", product);
-                form.append("detail", detail);
-                if (force) form.append("force", force);
-                for (const file of getPendingFiles()) {
-                    form.append("files", file);
-                }
-
-                const response = await fetch("/api/draft", {
-                    method: "POST",
-                    body: form,
-                    signal: controller.signal,
-                });
-
-                if (!response.ok) {
-                    const data = await response.json().catch(() => null);
-                    setState({ status: "error", draft, message: data?.error ?? `Server said ${response.status}` });
-                    return;
-                }
-
-                await readDraftEvents(response.body!, (event) => {
-                    if (event.type === "text") {
-                        draft += event.text;
-                        setState({ status: "streaming", draft });
-                    } else if (event.type === "done") {
-                        finished = true;
-                        setState({ status: "done", draft, stopReason: event.stopReason });
-                    } else {
-                        finished = true;
-                        setState({ status: "error", draft, message: event.message });
-                    }
-                });
-
-                if (!finished) {
-                    setState({ status: "error", draft, message: brokeMessage });
-                }
-            } catch (error) {
-                if (controller.signal.aborted) {
-                    if (controller.signal.reason === "stopped") setState({ status: "stopped", draft });
-                    return;
-                }
-                console.error(error);
-                setState({ status: "error", draft, message: brokeMessage });
-            }
-        }
-
-        requestDraft();
-        return () => controller.abort();
-    }, [kind, product, detail, force, attempt]);
-
-    function stop() {
-        controllerRef.current?.abort("stopped");
-    }
-
-    function tryAgain() {
-        setAttempt((count) => count + 1);
-    }
-
-    const writing = state.status === "loading" || state.status === "streaming";
-    const draft = state.status === "loading" ? "" : state.draft;
     const parts = parseDraft(draft);
     const placeholders = findPlaceholders(draft);
     const checks = state.status === "done" ? checkDraft(parts, kind) : [];
