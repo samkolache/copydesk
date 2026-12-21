@@ -8,3 +8,18 @@
 .submit {
     align-self: flex-start;
 }
+
+/* The switch and the line that explains the picked kind */
+.kind {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.description {
+    margin: 0;
+    color: var(--color-text-quiet);
+    font-size: var(--font-size-subhead);
+    line-height: var(--line-height-subhead);
+    font-weight: var(--font-weight-subhead);
+}

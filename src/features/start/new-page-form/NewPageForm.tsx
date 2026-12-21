@@ -1,10 +1,30 @@
 "use client";
-import { useState, type SubmitEvent } from "react";
+import { useId, useState, type SubmitEvent } from "react";
 import Button from "@/components/button/Button";
 import { Card } from "@/components/card/Card";
 import SegmentedControl from "@/components/segmented-control/SegmentedControl";
 import TextField from "@/components/text-field/TextField";
 import styles from "./NewPageForm.module.css";
+
+const kinds = [
+    { value: "newsroom", label: "Newsroom post" },
+    { value: "story", label: "Story" },
+] as const;
+
+type Kind = (typeof kinds)[number]["value"];
+
+// What each kind changes: the line under the switch, and the second field
+const kindDetails: Record<Kind, { description: string; detailLabel: string; detailHint?: string }> = {
+    newsroom: {
+        description: "News about a product. Facts first, a quote, then price and availability.",
+        detailLabel: "What is great about it?",
+        detailHint: "For example: a lamp that wakes you up gently",
+    },
+    story: {
+        description: "Told through people. Warm, personal, no prices or sales talk.",
+        detailLabel: "What is the story?",
+    },
+};
 
 const modes = [
     { value: "ai", label: "AI writes a draft" },
@@ -13,20 +33,23 @@ const modes = [
 
 type Mode = (typeof modes)[number]["value"];
 
-const NAME_LIMIT = 30;
-const IDEA_LIMIT = 80;
+const HEADLINE_LIMIT = 30;
+const DETAIL_LIMIT = 80;
 
 function isReady(text: string, limit: number) {
     return text.trim().length > 0 && text.length <= limit;
 }
 
 export default function NewPageForm() {
+    const [kind, setKind] = useState<Kind>("newsroom");
     const [mode, setMode] = useState<Mode>("ai");
-    const [name, setName] = useState("");
-    const [idea, setIdea] = useState("");
+    const [headline, setHeadline] = useState("");
+    const [detail, setDetail] = useState("");
+    const descriptionId = useId();
 
+    const { description, detailLabel, detailHint } = kindDetails[kind];
     const aiWrites = mode === "ai";
-    const canSubmit = isReady(name, NAME_LIMIT) && (!aiWrites || isReady(idea, IDEA_LIMIT));
+    const canSubmit = isReady(headline, HEADLINE_LIMIT) && (!aiWrites || isReady(detail, DETAIL_LIMIT));
 
     function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -34,14 +57,25 @@ export default function NewPageForm() {
 
         console.log(
             aiWrites
-                ? { mode, name: name.trim(), idea: idea.trim() }
-                : { mode, name: name.trim() },
+                ? { kind, mode, headline: headline.trim(), detail: detail.trim() }
+                : { kind, mode, headline: headline.trim() },
         );
     }
 
     return (
         <Card>
             <form className={styles.form} onSubmit={handleSubmit}>
+                <div className={styles.kind}>
+                    <SegmentedControl
+                        label="What are you writing?"
+                        options={kinds}
+                        value={kind}
+                        onChange={setKind}
+                        aria-describedby={descriptionId}
+                    />
+                    <p id={descriptionId} className={styles.description}>{description}</p>
+                </div>
+
                 <SegmentedControl
                     label="How do you want to start?"
                     hideLabel
@@ -51,20 +85,20 @@ export default function NewPageForm() {
                 />
 
                 <TextField
-                    label="Product name"
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    characterLimit={NAME_LIMIT}
+                    label="Headline"
+                    value={headline}
+                    onChange={(event) => setHeadline(event.target.value)}
+                    characterLimit={HEADLINE_LIMIT}
                     required
                 />
 
                 {aiWrites && (
                     <TextField
-                        label="What is great about it?"
-                        value={idea}
-                        onChange={(event) => setIdea(event.target.value)}
-                        characterLimit={IDEA_LIMIT}
-                        helpText="For example: a lamp that wakes you up gently"
+                        label={detailLabel}
+                        value={detail}
+                        onChange={(event) => setDetail(event.target.value)}
+                        characterLimit={DETAIL_LIMIT}
+                        helpText={detailHint}
                         required
                     />
                 )}
