@@ -5,6 +5,9 @@ import { Card } from "@/components/card/Card";
 import SegmentedControl from "@/components/segmented-control/SegmentedControl";
 import TextField from "@/components/text-field/TextField";
 import styles from "./NewPageForm.module.css";
+import { useRouter } from "next/navigation";
+import { setPendingFiles } from "@/lib/draft/pendingFiles";
+import ContextFiles from "./context-files/ContextFiles";
 
 const kinds = [
     { value: "newsroom", label: "Newsroom post" },
@@ -33,7 +36,7 @@ const modes = [
 
 type Mode = (typeof modes)[number]["value"];
 
-const HEADLINE_LIMIT = 30;
+const PRODUCT_LIMIT = 30;
 const DETAIL_LIMIT = 80;
 
 function isReady(text: string, limit: number) {
@@ -41,25 +44,35 @@ function isReady(text: string, limit: number) {
 }
 
 export default function NewPageForm() {
+    const router = useRouter();
     const [kind, setKind] = useState<Kind>("newsroom");
     const [mode, setMode] = useState<Mode>("ai");
-    const [headline, setHeadline] = useState("");
+    const [product, setProduct] = useState("");
     const [detail, setDetail] = useState("");
+    const [files, setFiles] = useState<File[]>([]);
     const descriptionId = useId();
 
     const { description, detailLabel, detailHint } = kindDetails[kind];
     const aiWrites = mode === "ai";
-    const canSubmit = isReady(headline, HEADLINE_LIMIT) && (!aiWrites || isReady(detail, DETAIL_LIMIT));
+    const canSubmit = isReady(product, PRODUCT_LIMIT) && (!aiWrites || isReady(detail, DETAIL_LIMIT));
 
     function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!canSubmit) return;
 
-        console.log(
-            aiWrites
-                ? { kind, mode, headline: headline.trim(), detail: detail.trim() }
-                : { kind, mode, headline: headline.trim() },
-        );
+        if (!aiWrites) {
+            console.log({ kind, mode, product: product.trim() });
+            return;
+        }
+
+        const params = new URLSearchParams({
+            kind,
+            product: product.trim(),
+            detail: detail.trim()
+        })
+
+        setPendingFiles(files);
+        router.push(`/lab?${params}`)
     }
 
     return (
@@ -77,18 +90,17 @@ export default function NewPageForm() {
                 </div>
 
                 <SegmentedControl
-                    label="How do you want to start?"
-                    hideLabel
+                    label="Who writes the first draft?"
                     options={modes}
                     value={mode}
                     onChange={setMode}
                 />
 
                 <TextField
-                    label="Headline"
-                    value={headline}
-                    onChange={(event) => setHeadline(event.target.value)}
-                    characterLimit={HEADLINE_LIMIT}
+                    label="Product name"
+                    value={product}
+                    onChange={(event) => setProduct(event.target.value)}
+                    characterLimit={PRODUCT_LIMIT}
                     required
                 />
 
@@ -102,6 +114,8 @@ export default function NewPageForm() {
                         required
                     />
                 )}
+
+                {aiWrites && <ContextFiles files={files} onChange={setFiles} />}
 
                 <Button variant="main" type="submit" disabled={!canSubmit} className={styles.submit}>
                     {aiWrites ? "Write my draft" : "Open a blank page"}
