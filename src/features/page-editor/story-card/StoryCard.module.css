@@ -1,0 +1,205 @@
+.card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--draft-width);
+    padding: var(--space-48) var(--space-48) var(--space-32);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+}
+
+.eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-12);
+    margin: 0;
+    color: var(--color-text-quiet);
+    font-size: var(--font-size-footnote);
+    line-height: var(--line-height-footnote);
+    font-weight: var(--font-weight-headline);
+    text-transform: uppercase;
+    letter-spacing: var(--letter-spacing-eyebrow);
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    margin-top: var(--space-8);
+}
+
+.banner {
+    flex: 1;
+}
+
+.action {
+    flex-shrink: 0;
+}
+
+.part {
+    display: block;
+    width: calc(100% + 2 * var(--space-12));
+    margin-inline: calc(-1 * var(--space-12));
+    padding: var(--space-4) var(--space-12);
+    border: none;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--duration-fast);
+}
+
+.part:hover {
+    background-color: var(--color-inset);
+}
+
+.selected,
+.selected:focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 0;
+}
+
+.partHeading,
+.partText {
+    display: block;
+}
+
+.partText {
+    white-space: pre-line;
+}
+
+.headline {
+    margin-top: var(--space-16);
+    font-size: calc(var(--font-size-large-title) * 10 / 7);
+    line-height: 1.1;
+    font-weight: var(--font-weight-large-title);
+}
+
+.subhead {
+    margin-top: var(--space-4);
+    color: var(--color-text-quiet);
+    font-size: var(--font-size-title);
+    line-height: var(--line-height-title);
+    font-weight: var(--font-weight-body);
+}
+
+.opening {
+    margin-top: var(--space-16);
+}
+
+.paragraph {
+    margin-top: var(--space-12);
+}
+
+.section {
+    margin-top: var(--space-24);
+}
+
+.opening,
+.paragraph,
+.section,
+.about {
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
+}
+
+.dateline {
+    font-weight: var(--font-weight-headline);
+}
+
+.divider,
+.endDivider {
+    width: 100%;
+    margin: var(--space-48) 0 0;
+    border: none;
+    border-top: 1px solid var(--color-divider);
+}
+
+.about {
+    margin-top: var(--space-24);
+}
+
+.contact {
+    margin-top: var(--space-24);
+}
+
+.partHeading {
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
+    font-weight: var(--font-weight-headline);
+}
+
+.contact .partText {
+    color: var(--color-text-quiet);
+    font-size: var(--font-size-subhead);
+    line-height: var(--line-height-subhead);
+}
+
+.placeholder {
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-mark);
+    background-color: var(--color-fill);
+    color: inherit;
+}
+
+.legal,
+.brand {
+    color: inherit;
+    text-underline-offset: var(--space-4);
+}
+
+.legal {
+    background-color: var(--color-legal-tint);
+    text-decoration: underline 3px var(--color-legal-text);
+}
+
+.brand {
+    background-color: var(--color-brand-tint);
+    text-decoration: underline dotted 2px var(--color-action-text);
+}
+
+.endDivider {
+    margin: var(--space-24) 0 var(--space-16);
+}
+
+.addRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+}
+
+.addLabel {
+    color: var(--color-text-quiet);
+    font-size: var(--font-size-footnote);
+    line-height: var(--line-height-footnote);
+}
+
+.addRow .chip {
+    background-color: var(--color-fill);
+    font-size: var(--font-size-subhead);
+}
+
+.addRow .chip:hover {
+    background-color: var(--color-fill-hover);
+}
+
+@media (max-width: 700px) {
+    .card {
+        padding: var(--space-24) var(--space-8);
+    }
+
+    .part {
+        width: 100%;
+        margin-inline: 0;
+    }
+
+    .headline {
+        font-size: var(--font-size-large-title);
+        line-height: var(--line-height-large-title);
+    }
+}

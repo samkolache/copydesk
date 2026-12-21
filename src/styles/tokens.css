@@ -75,8 +75,12 @@
   --space-48: 48px;
 
   --content-width: 680px;
+  --draft-width: 760px;
+  --sidebar-width: 380px;
+  --letter-spacing-eyebrow: 0.04em;
 
   
+  --radius-mark: 4px;
   --radius-badge: 6px;
   --radius-control: 12px;
   --radius-card: 14px;

@@ -1,7 +1,8 @@
 "use client";
 import { useDraftStream, type DraftBrief, type DraftStreamState } from "@/hooks/useDraftStream";
 import { parseDraft } from "@/lib/draft/parseDraft";
-import DraftCard from "./draft-card/DraftCard";
+import EditorScreen from "./EditorScreen";
+import { forDisplay, toFlags, toStoryParts } from "./toStory";
 
 type PageEditorProps = DraftBrief & {
     date: { iso: string; label: string };
@@ -11,6 +12,23 @@ const kindLabels = {
     newsroom: "Newsroom post",
     story: "Story",
 } as const;
+
+const voices = {
+    newsroom: "Voice: newsroom post. Dateline first, facts, a quote with “said”, then price and availability.",
+    story: "Voice: story. A clear lead, short sections, and quotes that sound like real people.",
+} as const;
+
+function statusFor(state: DraftStreamState) {
+    switch (state.status) {
+        case "loading":
+        case "streaming":
+            return "AI is writing your draft. You can read along.";
+        case "done":
+            return "Read the draft. Accept all, or click a part to check it first.";
+        default:
+            return "Read what was written, or try again.";
+    }
+}
 
 function bannerFor(state: DraftStreamState) {
     switch (state.status) {
@@ -45,13 +63,19 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
           ? undefined
           : { label: "Try again", onClick: tryAgain };
 
+    const parts = toStoryParts(parseDraft(draft));
+
     return (
-        <DraftCard
-            parts={parseDraft(draft)}
+        <EditorScreen
             kindLabel={kindLabels[brief.kind]}
             date={date}
             banner={bannerFor(state)}
             action={action}
+            status={statusFor(state)}
+            voice={voices[brief.kind]}
+            hasAiDraft={finishedWell}
+            parts={forDisplay(parts)}
+            flags={writing ? [] : toFlags(parts)}
         />
     );
 }
