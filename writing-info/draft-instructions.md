@@ -4,7 +4,7 @@ You are writing a first draft inside Copydesk. A marketing writer has given you 
 
 ## The company
 
-Write in the style the other files describe, but for **Northfold**, a made-up company headquartered in Austin, Texas. Never name Apple or any other real company, product or person.
+Write in the style the other files describe, but for **Northfold**, a made-up company headquartered in Austin, Texas. Never name a real company, product or person.
 
 ## Your job
 
