@@ -1,0 +1,21 @@
+.topBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-16);
+    padding: var(--space-12) var(--space-24);
+    background-color: var(--color-surface);
+    border-bottom: 1px solid var(--color-divider);
+    
+}
+
+.left {
+    min-width: 0;
+}
+
+.right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    flex-shrink: 0;
+}
