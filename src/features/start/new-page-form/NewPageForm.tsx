@@ -72,7 +72,7 @@ export default function NewPageForm() {
         })
 
         setPendingFiles(files);
-        router.push(`/lab?${params}`)
+        router.push(`/draft?${params}`)
     }
 
     return (

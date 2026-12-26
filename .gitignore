@@ -49,3 +49,11 @@ next-env.d.ts
 # storybook
 /storybook-static/
 *storybook.log
+
+# claude
+/.claude/
+/CLAUDE.md
+
+# component notes and preview pages (local only)
+/specs/
+/src/app/preview/
