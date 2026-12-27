@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Flag, StoryPart } from "./placeholderStory";
-import { emptyStory, openFlags, storyReducer, type StoryAction, type StoryState } from "./storyReducer";
+import { canSend, emptyStory, openFlags, storyReducer, summarize, type StoryAction, type StoryState } from "./storyReducer";
 
 const parts: StoryPart[] = [
     { id: "headline", kind: "headline", name: "Headline", text: "Meet Northfold Buds" },
     { id: "quote", kind: "quote", name: "Quote", text: "We love them", attribution: "[NAME]" },
 ];
 const flags: Flag[] = [{ id: "name", partId: "quote", type: "toFill", words: "[NAME]", why: "needs a name." }];
-const loaded: StoryState = { parts, draftFlags: flags, keptFlagIds: [], selectedPartId: null, past: [], typingIn: null, rewrite: null };
+const loaded: StoryState = { ...emptyStory, parts, draftFlags: flags };
 const suggested = storyReducer(emptyStory, { type: "load", parts, flags, cutOff: false });
 
 const run = (state: StoryState, ...actions: StoryAction[]) => actions.reduce(storyReducer, state);
@@ -250,5 +250,73 @@ describe("rewrite", () => {
         expect(run(stopped, more, done)).toBe(stopped);
         expect(run(ready, { type: "reject", partId: "quote" }).rewrite).toBeNull();
         expect(run(suggested, text, done)).toBe(suggested);
+    });
+});
+
+describe("send", () => {
+    const send: StoryAction = { type: "send" };
+    const accepted = run(suggested, { type: "acceptAll" });
+    const edit = (partId: string, field: "text" | "attribution", value: string): StoryAction => ({
+        type: "edit",
+        partId,
+        field,
+        value,
+    });
+    const rewriteQuote: StoryAction[] = [
+        { type: "rewriteStart", partId: "quote", task: "rewrite", kind: "newsroom" },
+        { type: "rewriteText", text: "They feel like nothing" },
+    ];
+
+    it("does nothing while a suggestion is open, or the headline is empty or missing", () => {
+        const states = [
+            emptyStory,
+            suggested,
+            run(suggested, { type: "accept", partId: "headline" }),
+            run(accepted, edit("headline", "text", "  ")),
+            run(accepted, ...rewriteQuote),
+            run(accepted, ...rewriteQuote, { type: "rewriteDone" }),
+        ];
+        for (const state of states) {
+            expect(canSend(state)).toBe(false);
+            expect(run(state, send)).toBe(state);
+        }
+    });
+
+    it("can be sent once a rewrite has been rejected, stopped or failed", () => {
+        const writing = run(accepted, ...rewriteQuote);
+        expect(canSend(run(writing, { type: "rewriteStop" }))).toBe(true);
+        expect(canSend(run(writing, { type: "rewriteError", message: "No" }))).toBe(true);
+        expect(canSend(run(writing, { type: "rewriteDone" }, { type: "rewriteReject" }))).toBe(true);
+    });
+
+    it("goes back to editing with nothing lost", () => {
+        const sent = run(accepted, send);
+        expect(sent.sent).toBe(true);
+        expect(run(sent, { type: "backToEditing" })).toEqual(accepted);
+    });
+
+    it("counts accepted suggestions, including rewrites, and takes undone ones back out", () => {
+        const next = run(accepted, ...rewriteQuote, { type: "rewriteDone" }, { type: "rewriteAccept" });
+        expect(summarize(next)).toMatchObject({ accepted: 3, edited: 0 });
+        expect(summarize(run(next, { type: "undo" })).accepted).toBe(2);
+        expect(summarize(run(next, { type: "undo" }, { type: "undo" })).accepted).toBe(0);
+    });
+
+    it("counts each edited part once, and flags as fixed only when their words are gone", () => {
+        expect(summarize(accepted)).toEqual({ accepted: 2, edited: 0, fixed: 0, toFill: 1 });
+        const kept = run(accepted, { type: "keep", flagId: "name" });
+        expect(summarize(kept)).toMatchObject({ fixed: 0, toFill: 1 });
+        const fixed = run(accepted, edit("quote", "text", "Good"), edit("quote", "attribution", "Ana"));
+        expect(summarize(fixed)).toEqual({ accepted: 2, edited: 1, fixed: 1, toFill: 0 });
+    });
+
+    it("doesn't count flags in a rejected part as fixed", () => {
+        const next = run(suggested, { type: "reject", partId: "quote" }, { type: "acceptAll" });
+        expect(summarize(next)).toEqual({ accepted: 1, edited: 0, fixed: 0, toFill: 0 });
+    });
+
+    it("counts a fact that is missing in two places once", () => {
+        const next = run(accepted, edit("headline", "text", "Meet [NAME] on [DATE]"));
+        expect(summarize(next).toFill).toBe(2);
     });
 });

@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type Ref } from "react";
 import Banner from "@/components/banner/Banner";
 import Button from "@/components/button/Button";
 import type { Flag, StoryPart } from "../placeholderStory";
@@ -12,11 +12,13 @@ type StoryCardProps = {
     kindLabel: string;
     date: { iso: string; label: string };
     banner: { variant: BannerVariant; text: string };
+    bannerRef?: Ref<HTMLParagraphElement>;
     action?: { label: string; onClick: () => void };
     parts: StoryPart[];
     flags: Flag[];
     selectedPartId: string | null;
     canEdit: boolean;
+    readMode?: boolean;
     onSelectPart: (partId: string) => void;
     onAdd: (kind: "paragraph" | "quote" | "image") => void;
 };
@@ -63,6 +65,31 @@ const kindClass: Record<StoryPart["kind"], string> = {
     contact: styles.contact,
 };
 
+function textOf(part: StoryPart) {
+    return part.kind === "quote" ? quoteText(part.text, part.attribution ?? "") : part.text;
+}
+
+function isEmpty(part: StoryPart) {
+    return !`${part.heading ?? ""}${part.dateline ?? ""}${textOf(part)}`.trim();
+}
+
+function ReadPart({ part }: { part: StoryPart }) {
+    const classes = [styles.part, styles.read, kindClass[part.kind]].join(" ");
+    const text = textOf(part);
+
+    if (part.kind === "headline") return <h1 className={classes}>{text}</h1>;
+
+    return (
+        <div className={classes}>
+            {part.heading && <h2 className={styles.partHeading}>{part.heading}</h2>}
+            {(text || part.dateline) && <p className={styles.partText}>
+                {part.dateline && <strong className={styles.dateline}>{part.dateline} </strong>}
+                {text}
+            </p>}
+        </div>
+    );
+}
+
 function PartBlock({
     part,
     flags,
@@ -79,8 +106,7 @@ function PartBlock({
     const classes = [styles.part, kindClass[part.kind], part.suggestion && styles.suggestion, selected && styles.selected]
         .filter(Boolean)
         .join(" ");
-    const text = part.kind === "quote" ? quoteText(part.text, part.attribution ?? "") : part.text;
-    const isEmpty = !`${part.heading ?? ""}${part.dateline ?? ""}${text}`.trim();
+    const text = textOf(part);
 
     return (
         <button type="button" className={classes} aria-pressed={selected} disabled={!canEdit} onClick={onSelect}>
@@ -90,7 +116,7 @@ function PartBlock({
                 {part.dateline && <strong className={styles.dateline}><WithFlags text={part.dateline} flags={flags} /> </strong>}
                 <WithFlags text={text} flags={flags} />
             </span>}
-            {isEmpty && canEdit && <span className={styles.empty}>Empty {part.name.toLowerCase()}</span>}
+            {isEmpty(part) && canEdit && <span className={styles.empty}>Empty {part.name.toLowerCase()}</span>}
         </button>
     );
 }
@@ -99,14 +125,18 @@ export default function StoryCard({
     kindLabel,
     date,
     banner,
+    bannerRef,
     action,
     parts,
     flags,
     selectedPartId,
     canEdit,
+    readMode = false,
     onSelectPart,
     onAdd,
 }: StoryCardProps) {
+    const shownParts = readMode ? parts.filter((part) => !isEmpty(part)) : parts;
+
     return (
         <article className={styles.card}>
             <p className={styles.eyebrow}>
@@ -114,32 +144,42 @@ export default function StoryCard({
                 <time dateTime={date.iso}>{date.label}</time>
             </p>
             <div className={styles.status}>
-                <Banner variant={banner.variant} className={styles.banner}>{banner.text}</Banner>
+                <Banner ref={bannerRef} tabIndex={-1} variant={banner.variant} className={styles.banner}>
+                    {banner.text}
+                </Banner>
                 {action && (
                     <Button variant="quiet" className={styles.action} onClick={action.onClick}>
                         {action.label}
                     </Button>
                 )}
             </div>
-            {parts.map((part) => (
+            {shownParts.map((part) => (
                 <Fragment key={part.id}>
                     {part.kind === "about" && <hr className={styles.divider} />}
-                    <PartBlock
-                        part={part}
-                        flags={flags.filter((flag) => flag.partId === part.id)}
-                        selected={part.id === selectedPartId}
-                        canEdit={canEdit}
-                        onSelect={() => onSelectPart(part.id)}
-                    />
+                    {readMode ? (
+                        <ReadPart part={part} />
+                    ) : (
+                        <PartBlock
+                            part={part}
+                            flags={flags.filter((flag) => flag.partId === part.id)}
+                            selected={part.id === selectedPartId}
+                            canEdit={canEdit}
+                            onSelect={() => onSelectPart(part.id)}
+                        />
+                    )}
                 </Fragment>
             ))}
-            <hr className={styles.endDivider} />
-            <div className={styles.addRow}>
-                <span className={styles.addLabel}>Add</span>
-                <Button variant="quiet" className={styles.chip} onClick={() => onAdd("paragraph")}>Paragraph</Button>
-                <Button variant="quiet" className={styles.chip} onClick={() => onAdd("quote")}>Quote</Button>
-                <Button variant="quiet" className={styles.chip} onClick={() => onAdd("image")}>Image</Button>
-            </div>
+            {!readMode && (
+                <>
+                    <hr className={styles.endDivider} />
+                    <div className={styles.addRow}>
+                        <span className={styles.addLabel}>Add</span>
+                        <Button variant="quiet" className={styles.chip} onClick={() => onAdd("paragraph")}>Paragraph</Button>
+                        <Button variant="quiet" className={styles.chip} onClick={() => onAdd("quote")}>Quote</Button>
+                        <Button variant="quiet" className={styles.chip} onClick={() => onAdd("image")}>Image</Button>
+                    </div>
+                </>
+            )}
         </article>
     );
 }

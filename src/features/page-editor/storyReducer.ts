@@ -1,7 +1,7 @@
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import type { DraftKind } from "@/lib/draft/buildPrompt";
 import { checkSuggestion } from "./checkSuggestion";
-import { findFlags, partFields } from "./findFlags";
+import { findFlags, partFields, placeholderPattern } from "./findFlags";
 import type { Flag, StoryPart } from "./placeholderStory";
 import { wholeWords } from "./wholeWords";
 
@@ -15,14 +15,18 @@ export type Rewrite = {
     text: string;
 } & ({ status: "writing" | "done" | "stopped" } | { status: "error"; message: string });
 
+type Step = { accepted: number; editedPartId?: string };
+
 export type StoryState = {
     parts: StoryPart[];
     draftFlags: Flag[];
     keptFlagIds: string[];
     selectedPartId: string | null;
     past: StoryPart[][];
+    steps: Step[];
     typingIn: string | null;
     rewrite: Rewrite | null;
+    sent: boolean;
 };
 
 export type StoryAction =
@@ -44,7 +48,9 @@ export type StoryAction =
     | { type: "rewriteStop" }
     | { type: "rewriteError"; message: string }
     | { type: "rewriteAccept" }
-    | { type: "rewriteReject" };
+    | { type: "rewriteReject" }
+    | { type: "send" }
+    | { type: "backToEditing" };
 
 export const emptyStory: StoryState = {
     parts: [],
@@ -52,8 +58,10 @@ export const emptyStory: StoryState = {
     keptFlagIds: [],
     selectedPartId: null,
     past: [],
+    steps: [],
     typingIn: null,
     rewrite: null,
+    sent: false,
 };
 
 const blankHeadline: StoryPart = { id: "headline", kind: "headline", name: "Headline", text: "" };
@@ -69,8 +77,13 @@ function withParts(state: StoryState, parts: StoryPart[]): StoryState {
     };
 }
 
-function change(state: StoryState, parts: StoryPart[]): StoryState {
-    return { ...withParts(state, parts), past: [...state.past, state.parts], typingIn: null };
+function change(state: StoryState, parts: StoryPart[], step: Step = { accepted: 0 }): StoryState {
+    return {
+        ...withParts(state, parts),
+        past: [...state.past, state.parts],
+        steps: [...state.steps, step],
+        typingIn: null,
+    };
 }
 
 function swapWords(part: StoryPart, words: string, suggestion: string): StoryPart {
@@ -123,7 +136,7 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
                 part.id === action.partId ? { ...part, [action.field]: action.value } : part,
             );
             if (typingIn === state.typingIn) return withParts(state, parts);
-            return { ...change(state, parts), typingIn };
+            return { ...change(state, parts, { accepted: 0, editedPartId: action.partId }), typingIn };
         }
         case "close":
             return { ...state, selectedPartId: null, typingIn: null };
@@ -132,6 +145,7 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
             return change(
                 state,
                 state.parts.map((part) => (part.id === action.partId ? accept(part) : part)),
+                { accepted: 1 },
             );
         case "reject": {
             if (!state.parts.some((part) => part.id === action.partId && part.suggestion)) return state;
@@ -158,6 +172,7 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
             return change(
                 state,
                 state.parts.map((part) => (part.suggestion === "finished" ? accept(part) : part)),
+                { accepted: state.parts.filter((part) => part.suggestion === "finished").length },
             );
         case "discardAll":
             if (!hasSuggestions(state.parts)) return state;
@@ -175,6 +190,7 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
             return {
                 ...withParts(state, parts),
                 past: state.past.slice(0, -1),
+                steps: state.steps.slice(0, -1),
                 selectedPartId: stillThere ? state.selectedPartId : null,
                 typingIn: null,
             };
@@ -202,10 +218,15 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
             const target = state.parts.find((part) => part.id === rewrite?.partId);
             if (!rewrite || !target || !canAcceptRewrite(rewrite, target)) return state;
             const parts = state.parts.map((part) => (part === target ? { ...accept(part), text: rewrite.text } : part));
-            return { ...change(state, parts), rewrite: null };
+            return { ...change(state, parts, { accepted: 1 }), rewrite: null };
         }
         case "rewriteReject":
             return { ...state, rewrite: null };
+        case "send":
+            if (!canSend(state)) return state;
+            return { ...state, sent: true, selectedPartId: null, typingIn: null };
+        case "backToEditing":
+            return { ...state, sent: false };
     }
 }
 
@@ -235,4 +256,32 @@ export function openFlags({
     keptFlagIds,
 }: Pick<StoryState, "parts" | "draftFlags" | "keptFlagIds">): Flag[] {
     return findFlags(parts, draftFlags).filter((flag) => !keptFlagIds.includes(flag.id));
+}
+
+export function canSend({ parts, rewrite }: StoryState) {
+    const hasHeadline = parts.some((part) => part.kind === "headline" && part.text.trim());
+    const rewriteIsOpen = rewrite?.status === "writing" || rewrite?.status === "done";
+    return hasHeadline && !hasSuggestions(parts) && !rewriteIsOpen;
+}
+
+function hasWords(part: StoryPart) {
+    return partFields.some((field) => part[field]?.trim());
+}
+
+export type StorySummary = { accepted: number; edited: number; fixed: number; toFill: number };
+
+export function summarize({ parts, past, steps, draftFlags }: StoryState): StorySummary {
+    const written = parts.filter(hasWords);
+    const writtenIds = new Set(written.map((part) => part.id));
+    const editedIds = new Set(steps.flatMap(({ editedPartId }) => editedPartId ?? []));
+    const flagIdsNow = new Set(findFlags(written, draftFlags).map((flag) => flag.id));
+    const flagsAtStart = findFlags(past[0] ?? parts, draftFlags);
+    const words = written.flatMap((part) => partFields.map((field) => part[field] ?? "")).join("\n");
+
+    return {
+        accepted: steps.reduce((total, step) => total + step.accepted, 0),
+        edited: written.filter((part) => editedIds.has(part.id)).length,
+        fixed: flagsAtStart.filter((flag) => writtenIds.has(flag.partId) && !flagIdsNow.has(flag.id)).length,
+        toFill: new Set(words.match(placeholderPattern)).size,
+    };
 }

@@ -2,9 +2,10 @@
 import { useRef, type ComponentProps } from "react";
 import { flushSync } from "react-dom";
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
+import { sentBanner } from "./draftMessages";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
-import { hasFinishedSuggestions, hasSuggestions, type PartField, type Rewrite } from "./storyReducer";
+import { hasFinishedSuggestions, hasSuggestions, type PartField, type Rewrite, type StorySummary } from "./storyReducer";
 import StoryCard from "./story-card/StoryCard";
 import styles from "./EditorScreen.module.css";
 
@@ -20,6 +21,8 @@ type EditorScreenProps = {
     selectedPartId: string | null;
     canEdit: boolean;
     canUndo: boolean;
+    canSend: boolean;
+    summary: StorySummary | null;
     onSelectPart: (partId: string) => void;
     onEditPart: (partId: string, field: PartField, value: string) => void;
     onClosePart: () => void;
@@ -30,6 +33,8 @@ type EditorScreenProps = {
     onAcceptAll: () => void;
     onDiscardAll: () => void;
     onUndo: () => void;
+    onSend: () => void;
+    onBackToEditing: () => void;
     rewrite: Rewrite | null;
     onRewrite: (partId: string, task: RewriteTask) => void;
     onStopRewrite: () => void;
@@ -49,6 +54,8 @@ export default function EditorScreen({
     selectedPartId,
     canEdit,
     canUndo,
+    canSend,
+    summary,
     onSelectPart,
     onEditPart,
     onClosePart,
@@ -59,6 +66,8 @@ export default function EditorScreen({
     onAcceptAll,
     onDiscardAll,
     onUndo,
+    onSend,
+    onBackToEditing,
     rewrite,
     onRewrite,
     onStopRewrite,
@@ -67,6 +76,8 @@ export default function EditorScreen({
 }: EditorScreenProps) {
     const selectedPart = parts.find((part) => part.id === selectedPartId) ?? null;
     const stageRef = useRef<HTMLDivElement>(null);
+    const bannerRef = useRef<HTMLParagraphElement>(null);
+    const isSent = summary !== null;
 
     function focusSelectedPart() {
         stageRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
@@ -101,14 +112,26 @@ export default function EditorScreen({
         stageRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
     }
 
+    function handleSend() {
+        flushSync(onSend);
+        bannerRef.current?.focus();
+    }
+
+    function handleBackToEditing() {
+        flushSync(onBackToEditing);
+        bannerRef.current?.focus();
+    }
+
     return (
         <div className={styles.screen}>
             <div ref={stageRef} className={styles.stage}>
                 <StoryCard
                     kindLabel={kindLabel}
                     date={date}
-                    banner={banner}
-                    action={action}
+                    banner={isSent ? sentBanner : banner}
+                    bannerRef={bannerRef}
+                    action={isSent ? undefined : action}
+                    readMode={isSent}
                     parts={parts}
                     flags={flags}
                     selectedPartId={selectedPartId}
@@ -123,7 +146,8 @@ export default function EditorScreen({
                 canAcceptAll={hasFinishedSuggestions(parts)}
                 canDiscardAll={hasSuggestions(parts)}
                 canUndo={canUndo}
-                canSend={canEdit && !hasSuggestions(parts)}
+                canSend={canSend}
+                summary={summary}
                 flags={flags}
                 selectedPart={selectedPart}
                 onEditPart={onEditPart}
@@ -136,6 +160,8 @@ export default function EditorScreen({
                 onAcceptAll={onAcceptAll}
                 onDiscardAll={onDiscardAll}
                 onUndo={onUndo}
+                onSend={handleSend}
+                onBackToEditing={handleBackToEditing}
                 rewrite={rewrite}
                 onRewrite={onRewrite}
                 onStopRewrite={onStopRewrite}
