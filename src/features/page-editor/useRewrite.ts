@@ -12,11 +12,11 @@ const refusalMessage = "The AI declined to change this part. Your text hasn’t 
 
 export function useRewrite(story: StoryState, dispatch: Dispatch<StoryAction>, kind: DraftKind) {
     const controllerRef = useRef<AbortController | null>(null);
-    const isOpen = story.rewrite !== null;
+    const isWriting = story.rewrites.some(({ status }) => status === "writing");
 
     useEffect(() => {
-        if (!isOpen) controllerRef.current?.abort();
-    }, [isOpen]);
+        if (!isWriting) controllerRef.current?.abort();
+    }, [isWriting]);
 
     useEffect(() => () => controllerRef.current?.abort(), []);
 

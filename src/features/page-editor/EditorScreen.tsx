@@ -5,7 +5,7 @@ import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import { sentBanner } from "./draftMessages";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
-import { hasFinishedSuggestions, hasSuggestions, hasWords, type PartField, type Review, type Rewrite, type StorySummary } from "./storyReducer";
+import { hasFinishedSuggestions, hasSuggestions, hasWords, type Exchange, type PartField, type Review, type Rewrite, type StorySummary } from "./storyReducer";
 import StoryCard from "./story-card/StoryCard";
 import styles from "./EditorScreen.module.css";
 
@@ -37,11 +37,14 @@ type EditorScreenProps = {
     onBackToEditing: () => void;
     review: Review;
     onReview: () => void;
-    rewrite: Rewrite | null;
+    rewrites: Rewrite[];
     onRewrite: (partId: string, task: RewriteTask) => void;
     onStopRewrite: () => void;
-    onAcceptRewrite: () => void;
-    onRejectRewrite: () => void;
+    onAcceptRewrite: (partId: string) => void;
+    onRejectRewrite: (partId: string) => void;
+    chat: Exchange[];
+    onAsk: (question: string) => void;
+    onStopAnswer: () => void;
 };
 
 export default function EditorScreen({
@@ -72,11 +75,14 @@ export default function EditorScreen({
     onBackToEditing,
     review,
     onReview,
-    rewrite,
+    rewrites,
     onRewrite,
     onStopRewrite,
     onAcceptRewrite,
     onRejectRewrite,
+    chat,
+    onAsk,
+    onStopAnswer,
 }: EditorScreenProps) {
     const selectedPart = parts.find((part) => part.id === selectedPartId) ?? null;
     const stageRef = useRef<HTMLDivElement>(null);
@@ -153,6 +159,7 @@ export default function EditorScreen({
                 canSend={canSend}
                 summary={summary}
                 flags={flags}
+                parts={parts}
                 selectedPart={selectedPart}
                 onEditPart={onEditPart}
                 onClosePart={handleClose}
@@ -169,11 +176,14 @@ export default function EditorScreen({
                 review={review}
                 canReview={canEdit && parts.some(hasWords)}
                 onReview={onReview}
-                rewrite={rewrite}
+                rewrites={rewrites}
                 onRewrite={onRewrite}
                 onStopRewrite={onStopRewrite}
                 onAcceptRewrite={onAcceptRewrite}
                 onRejectRewrite={onRejectRewrite}
+                chat={chat}
+                onAsk={onAsk}
+                onStopAnswer={onStopAnswer}
             />
         </div>
     );

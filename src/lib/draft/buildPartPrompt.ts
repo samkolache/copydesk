@@ -49,7 +49,7 @@ export function readPartRequest(data: unknown): PartRequest | null {
 }
 
 export function safeText(text: string) {
-    return text.replace(/<(\/?(?:before|part|after|task)\b[^>]*)>/gi, "[$1]");
+    return text.replace(/<(\/?(?:before|part|after|task|story|message)\b[^>]*)>/gi, "[$1]");
 }
 
 export function buildPartPrompt(

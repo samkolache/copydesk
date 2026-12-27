@@ -6,6 +6,7 @@ import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize } from "./storyReducer";
 import { forDisplay, toFlags, toStoryParts } from "./toStory";
+import { useChat } from "./useChat";
 import { useReview } from "./useReview";
 import { useRewrite } from "./useRewrite";
 
@@ -60,6 +61,7 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
     const [story, dispatch] = useReducer(storyReducer, emptyStory);
     const { askForRewrite, stopRewrite } = useRewrite(story, dispatch, brief.kind);
     const { askForReview } = useReview(story, dispatch, brief.kind);
+    const { ask, stopAnswer } = useChat(story, dispatch, brief.kind);
     const finishedWell = state.status === "done" && state.stopReason === "end_turn";
 
     useEffect(() => {
@@ -120,11 +122,14 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
             onBackToEditing={() => dispatch({ type: "backToEditing" })}
             review={story.review}
             onReview={askForReview}
-            rewrite={story.rewrite}
+            rewrites={story.rewrites}
             onRewrite={askForRewrite}
             onStopRewrite={stopRewrite}
-            onAcceptRewrite={() => dispatch({ type: "rewriteAccept" })}
-            onRejectRewrite={() => dispatch({ type: "rewriteReject" })}
+            onAcceptRewrite={(partId) => dispatch({ type: "rewriteAccept", partId })}
+            onRejectRewrite={(partId) => dispatch({ type: "rewriteReject", partId })}
+            chat={story.chat}
+            onAsk={ask}
+            onStopAnswer={stopAnswer}
         />
     );
 }

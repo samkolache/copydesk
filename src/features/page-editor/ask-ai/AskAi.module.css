@@ -1,0 +1,89 @@
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-24);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.exchange {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+}
+
+.exchange:focus {
+    outline: none;
+}
+
+.question,
+.reply,
+.partName,
+.quiet {
+    margin: 0;
+    font-size: var(--font-size-subhead);
+    line-height: var(--line-height-subhead);
+    overflow-wrap: anywhere;
+}
+
+.question {
+    align-self: flex-end;
+    padding: var(--space-8) var(--space-12);
+    border-radius: var(--radius-inset);
+    background-color: var(--color-inset);
+}
+
+.reply {
+    white-space: pre-line;
+}
+
+.quiet {
+    color: var(--color-text-quiet);
+}
+
+.editHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-12);
+}
+
+.partName {
+    font-weight: var(--font-weight-headline);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+}
+
+
+.chips .chip {
+    background-color: var(--color-fill);
+    font-size: var(--font-size-subhead);
+}
+
+.chips .chip:hover {
+    background-color: var(--color-fill-hover);
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+}
+
+.ask {
+    align-self: flex-start;
+}
+
+.hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

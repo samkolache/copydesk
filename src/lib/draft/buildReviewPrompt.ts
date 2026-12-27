@@ -30,7 +30,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null;
 }
 
-function isPart(value: unknown): value is ReviewPart {
+export function isPart(value: unknown): value is ReviewPart {
     if (!isRecord(value)) return false;
     return (
         typeof value.id === "string" &&
@@ -60,7 +60,7 @@ export function readReviewRequest(body: string): ReviewRequest | null {
     return { kind, parts };
 }
 
-function partBlock(part: ReviewPart) {
+export function partBlock(part: ReviewPart) {
     const lines = reviewFields
         .filter((field) => part[field]?.trim())
         .map((field) => `${fieldLabels[field]}: ${safeText(part[field] ?? "")}`);

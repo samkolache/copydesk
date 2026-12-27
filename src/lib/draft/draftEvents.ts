@@ -1,15 +1,22 @@
+import type { SuggestedEdit } from "./checkEdits";
+
 export type DraftEvent =
     | { type: "text"; text: string }
     | { type: "done"; stopReason: string | null }
     | { type: "error"; message: string };
 
-export function encodeEvent(event: DraftEvent) {
+export type ChatEvent =
+    | { type: "text"; text: string }
+    | { type: "done"; stopReason: string | null; edits: SuggestedEdit[]; skipped: string[] }
+    | { type: "error"; message: string };
+
+export function encodeEvent(event: DraftEvent | ChatEvent) {
     return JSON.stringify(event) + "\n";
 }
 
-export async function readDraftEvents(
+export async function readDraftEvents<Event = DraftEvent>(
     body: ReadableStream<Uint8Array>,
-    onEvent: (event: DraftEvent) => void,
+    onEvent: (event: Event) => void,
 ) {
     const reader = body.getReader();
     const decoder = new TextDecoder();
@@ -24,7 +31,7 @@ export async function readDraftEvents(
         buffer = lines.pop() ?? "";
 
         for (const line of lines) {
-            if (line.trim()) onEvent(JSON.parse(line) as DraftEvent);
+            if (line.trim()) onEvent(JSON.parse(line) as Event);
         }
     }
 }
