@@ -1,6 +1,6 @@
 import { findBannedWords, type BannedWord } from "@/lib/draft/checkDraft";
 import type { Flag, FlagType, StoryPart } from "./placeholderStory";
-import { wholeWords } from "./wholeWords";
+import { wholeWords } from "@/lib/draft/wholeWords";
 
 export const partFields = ["dateline", "heading", "text", "attribution"] as const;
 

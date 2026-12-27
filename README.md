@@ -31,13 +31,13 @@ You need Node 20.9 or later and an API key for the Claude API.
 | Page | What it does |
 |---|---|
 | [localhost:3000](http://localhost:3000) | Start screen. Fill in a brief and AI writes a draft. |
-| [localhost:3000/editor](http://localhost:3000/editor) | The editor with a sample story. It calls the AI only if you click **Rewrite with AI** or **Shorten**. |
+| [localhost:3000/editor](http://localhost:3000/editor) | The editor with a sample story. It calls the AI only if you click **Accept all**, **Review with AI**, **Rewrite with AI** or **Shorten**. |
 
 ## Folder layout
 
 | Folder | What's in it |
 |---|---|
-| `src/app` | Pages, and the two AI routes: `api/draft` and `api/rewrite` |
+| `src/app` | Pages, and the three AI routes: `api/draft`, `api/rewrite` and `api/review` |
 | `src/features` | The screens: `start` (brief form) and `page-editor` (story card, sidebar and the story reducer) |
 | `src/components` | Shared UI, such as Button, Card, Badge and Banner. They know nothing about stories. |
 | `src/hooks` | `useDraftStream`, which asks for a draft and reads it as it arrives |
@@ -65,6 +65,7 @@ flowchart TB
         prompt["Prompt builder"]
         skills["Skill files<br/>writing-info"]
         relay["Stream relay"]
+        validate["Review validation"]
         tools["Tool use<br/>(planned)"]
     end
 
@@ -72,12 +73,15 @@ flowchart TB
 
     form -->|"POST /api/draft"| limit
     story -->|"POST /api/rewrite"| limit
+    story -->|"POST /api/review"| limit
     limit --> prompt
     skills --> prompt
     prompt -->|"cached system prompt and messages"| claude
     claude -->|"text, as it is written"| relay
     relay -->|"one JSON event per line"| reader
     reader -->|"suggestions"| story
+    claude -->|"findings as JSON"| validate
+    validate -->|"checked findings"| story
     story <-->|"text in, flags out"| checks
     story <--> person
 
@@ -107,19 +111,26 @@ If Claude doesn't have a fact, such as a price or a name, it leaves a labelled p
 - the result passes the code checks
 - the part hasn't changed since the writer asked
 
+### AI review
+
+**Accept all** starts a review, and so does **Review with AI** in the **Checks** tab. Both send the story to `/api/review`.
+
+- **Structured output:** the request includes a JSON schema, so Claude answers with a list of findings instead of prose. Each one has the part, the exact words, a type (legal, brand or style), a reason and sometimes a suggestion.
+- **Validation:** `checkReview` checks the answer on the server. If the JSON can't be read, the whole review fails with an error. A finding is dropped if its words aren't in that part.
+- **Same cards:** findings join the flags from the code checks, with an **AI** label. `mergeFindings` skips any that repeat a flag already there.
+
+A review never changes the story, and it doesn't block **Send**.
+
 ### Checks
 
 The checks are plain code, so they don't cost an AI call. `findFlags` runs again on every edit and finds banned words and unfilled placeholders. `checkSuggestion` checks each rewrite for things like extra formatting, banned words and paragraph length.
 
 ### Keeping it safe and cheap
 
-- **Rate limits:** each visitor can ask for 5 drafts and 10 rewrites a minute. The count is kept in memory, so each server instance has its own.
+- **Rate limits:** each visitor can ask for 5 drafts, 10 rewrites and 5 reviews a minute. The count is kept in memory, so each server instance has its own.
+- **Size limit:** a review request can be at most 50,000 characters.
 - **Prompt caching:** the system prompt is marked for caching, because the skill files are long and rarely change.
 - **Logs:** the server logs token counts, stop reasons and error types. It never logs the copy, the brief or the key.
-
-### Planned: AI review (SAM-84)
-
-Not built yet. Claude will read the finished story and return findings as JSON.
 
 ### Planned: Ask AI chat (SAM-85)
 
@@ -129,7 +140,9 @@ Not built yet. The **Ask AI** tab only says "Coming soon".
 
 ### Why tags for streaming, but JSON for review?
 
-A draft is long, so the writer should see it as it's written. A tagged line can be shown before the next one arrives, but half a JSON object can't be parsed. A review is different: code needs every field to be there before it can use a finding, and there's nothing useful to show halfway. So the planned review will use JSON.
+A draft is long, so the writer should see it as it's written. A tagged line can be shown before the next one arrives, but half a JSON object can't be parsed. A review is different: code needs every field to be there before it can use a finding, and there's nothing useful to show halfway. So the review uses JSON.
+
+The schema guarantees the shape of the answer, not that it's true. Claude can still name a part that doesn't exist or misquote the copy, and an answer can be cut off. That's why the server checks it too.
 
 ### Why does a person accept every change?
 
@@ -137,7 +150,7 @@ The writer is responsible for the copy, and AI can be confidently wrong. AI text
 
 ### Why code checks plus AI checks?
 
-Code is best for rules with a clear answer, such as a banned word or a missing price. It's instant, free and gives the same answer every time. It can't judge whether a claim needs proof or a quote sounds made up. The planned AI review will cover that, and the code checks will stay.
+Code is best for rules with a clear answer, such as a banned word or a missing price. It's instant, free and gives the same answer every time. It can't judge whether a claim needs proof or a quote sounds made up. The AI review covers that, and the code checks still run on every edit.
 
 ### Why made-up products?
 
@@ -156,7 +169,7 @@ Tests sit next to the code they cover. The most important ones are for the reduc
 
 ## Not built yet
 
-- AI review and the Ask AI chat
+- The Ask AI chat
 - Saving pages. A refresh loses your work, and the pages on the start screen are samples.
 - Adding, moving and deleting parts
 - Starting from a blank page with **I'll write it**

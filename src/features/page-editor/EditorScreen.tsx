@@ -5,7 +5,7 @@ import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import { sentBanner } from "./draftMessages";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
-import { hasFinishedSuggestions, hasSuggestions, type PartField, type Rewrite, type StorySummary } from "./storyReducer";
+import { hasFinishedSuggestions, hasSuggestions, hasWords, type PartField, type Review, type Rewrite, type StorySummary } from "./storyReducer";
 import StoryCard from "./story-card/StoryCard";
 import styles from "./EditorScreen.module.css";
 
@@ -35,6 +35,8 @@ type EditorScreenProps = {
     onUndo: () => void;
     onSend: () => void;
     onBackToEditing: () => void;
+    review: Review;
+    onReview: () => void;
     rewrite: Rewrite | null;
     onRewrite: (partId: string, task: RewriteTask) => void;
     onStopRewrite: () => void;
@@ -68,6 +70,8 @@ export default function EditorScreen({
     onUndo,
     onSend,
     onBackToEditing,
+    review,
+    onReview,
     rewrite,
     onRewrite,
     onStopRewrite,
@@ -162,6 +166,9 @@ export default function EditorScreen({
                 onUndo={onUndo}
                 onSend={handleSend}
                 onBackToEditing={handleBackToEditing}
+                review={review}
+                canReview={canEdit && parts.some(hasWords)}
+                onReview={onReview}
                 rewrite={rewrite}
                 onRewrite={onRewrite}
                 onStopRewrite={onStopRewrite}

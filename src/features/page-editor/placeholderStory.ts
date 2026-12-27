@@ -28,6 +28,7 @@ export type Flag = {
     words: string;
     why: string;
     suggestion?: string;
+    source?: "ai";
 };
 
 export const placeholderStory = {

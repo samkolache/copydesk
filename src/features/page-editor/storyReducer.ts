@@ -1,9 +1,11 @@
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import type { DraftKind } from "@/lib/draft/buildPrompt";
+import type { Finding } from "@/lib/draft/checkReview";
 import { checkSuggestion } from "./checkSuggestion";
 import { findFlags, partFields, placeholderPattern } from "./findFlags";
+import { mergeFindings } from "./mergeFindings";
 import type { Flag, StoryPart } from "./placeholderStory";
-import { wholeWords } from "./wholeWords";
+import { wholeWords } from "@/lib/draft/wholeWords";
 
 export type PartField = (typeof partFields)[number];
 
@@ -14,6 +16,11 @@ export type Rewrite = {
     source: StoryPart;
     text: string;
 } & ({ status: "writing" | "done" | "stopped" } | { status: "error"; message: string });
+
+export type Review =
+    | { status: "idle" | "running" }
+    | { status: "done"; found: number }
+    | { status: "error"; message: string };
 
 type Step = { accepted: number; editedPartId?: string };
 
@@ -26,6 +33,7 @@ export type StoryState = {
     steps: Step[];
     typingIn: string | null;
     rewrite: Rewrite | null;
+    review: Review;
     sent: boolean;
 };
 
@@ -49,6 +57,9 @@ export type StoryAction =
     | { type: "rewriteError"; message: string }
     | { type: "rewriteAccept" }
     | { type: "rewriteReject" }
+    | { type: "reviewStart" }
+    | { type: "reviewDone"; findings: Finding[] }
+    | { type: "reviewError"; message: string }
     | { type: "send" }
     | { type: "backToEditing" };
 
@@ -61,6 +72,7 @@ export const emptyStory: StoryState = {
     steps: [],
     typingIn: null,
     rewrite: null,
+    review: { status: "idle" },
     sent: false,
 };
 
@@ -74,6 +86,7 @@ function withParts(state: StoryState, parts: StoryPart[]): StoryState {
         parts,
         keptFlagIds: state.keptFlagIds.filter((id) => found.has(id)),
         rewrite: parts.some((part) => part.id === state.rewrite?.partId) ? state.rewrite : null,
+        review: state.review.status === "done" ? { status: "idle" } : state.review,
     };
 }
 
@@ -222,6 +235,16 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
         }
         case "rewriteReject":
             return { ...state, rewrite: null };
+        case "reviewStart":
+            return { ...state, review: { status: "running" } };
+        case "reviewDone": {
+            if (state.review.status !== "running") return state;
+            const { flags, found } = mergeFindings(state, action.findings);
+            return { ...state, draftFlags: flags, review: { status: "done", found } };
+        }
+        case "reviewError":
+            if (state.review.status !== "running") return state;
+            return { ...state, review: { status: "error", message: action.message } };
         case "send":
             if (!canSend(state)) return state;
             return { ...state, sent: true, selectedPartId: null, typingIn: null };
@@ -264,7 +287,7 @@ export function canSend({ parts, rewrite }: StoryState) {
     return hasHeadline && !hasSuggestions(parts) && !rewriteIsOpen;
 }
 
-function hasWords(part: StoryPart) {
+export function hasWords(part: StoryPart) {
     return partFields.some((field) => part[field]?.trim());
 }
 

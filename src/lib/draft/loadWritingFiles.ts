@@ -17,6 +17,10 @@ export function loadPartInstructions() {
     return load("part-instructions.md");
 }
 
+export function loadReviewInstructions() {
+    return load("review-instructions.md");
+}
+
 export async function loadWritingFiles(): Promise<WritingFiles> {
     const [baseline, newsroom, story, instructions] = await Promise.all([
         load("writing-baseline/SKILL.md"),

@@ -6,6 +6,7 @@ import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize } from "./storyReducer";
 import { forDisplay, toFlags, toStoryParts } from "./toStory";
+import { useReview } from "./useReview";
 import { useRewrite } from "./useRewrite";
 
 type PageEditorProps = DraftBrief & {
@@ -58,6 +59,7 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
     const { state, draft, writing, stop, tryAgain } = useDraftStream(brief);
     const [story, dispatch] = useReducer(storyReducer, emptyStory);
     const { askForRewrite, stopRewrite } = useRewrite(story, dispatch, brief.kind);
+    const { askForReview } = useReview(story, dispatch, brief.kind);
     const finishedWell = state.status === "done" && state.stopReason === "end_turn";
 
     useEffect(() => {
@@ -84,6 +86,11 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
     const parts = canEdit ? story.parts : forDisplay(toStoryParts(parseDraft(draft)));
     const isYours = canEdit && !hasSuggestions(story.parts);
 
+    function handleAcceptAll() {
+        dispatch({ type: "acceptAll" });
+        askForReview();
+    }
+
     return (
         <EditorScreen
             kindLabel={kindLabels[brief.kind]}
@@ -106,11 +113,13 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
             onRejectPart={(partId) => dispatch({ type: "reject", partId })}
             onUseSuggestion={(flagId) => dispatch({ type: "useSuggestion", flagId })}
             onKeepFlag={(flagId) => dispatch({ type: "keep", flagId })}
-            onAcceptAll={() => dispatch({ type: "acceptAll" })}
+            onAcceptAll={handleAcceptAll}
             onDiscardAll={() => dispatch({ type: "discardAll" })}
             onUndo={() => dispatch({ type: "undo" })}
             onSend={() => dispatch({ type: "send" })}
             onBackToEditing={() => dispatch({ type: "backToEditing" })}
+            review={story.review}
+            onReview={askForReview}
             rewrite={story.rewrite}
             onRewrite={askForRewrite}
             onStopRewrite={stopRewrite}

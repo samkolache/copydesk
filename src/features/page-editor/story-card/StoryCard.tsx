@@ -3,7 +3,7 @@ import Banner from "@/components/banner/Banner";
 import Button from "@/components/button/Button";
 import type { Flag, StoryPart } from "../placeholderStory";
 import { quoteText } from "../quoteText";
-import { wholeWords } from "../wholeWords";
+import { wholeWords } from "@/lib/draft/wholeWords";
 import styles from "./StoryCard.module.css";
 
 type BannerVariant = "primary" | "success" | "warning" | "error";
