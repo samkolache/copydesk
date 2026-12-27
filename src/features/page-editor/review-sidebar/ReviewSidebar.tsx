@@ -5,11 +5,18 @@ import Button from "@/components/button/Button";
 import { Card, CardActions, CardBody, CardInset } from "@/components/card/Card";
 import SegmentedControl from "@/components/segmented-control/SegmentedControl";
 import TextArea from "@/components/text-field/TextArea";
+import { partFields } from "../findFlags";
 import type { Flag, FlagType, StoryPart } from "../placeholderStory";
 import type { PartField } from "../storyReducer";
 import styles from "./ReviewSidebar.module.css";
 
-type ReviewSidebarProps = {
+type FlagActions = {
+    onUseSuggestion: (flagId: string) => void;
+    onKeepFlag: (flagId: string) => void;
+    onShowPart: (partId: string) => void;
+};
+
+type ReviewSidebarProps = FlagActions & {
     status: string;
     voice: string;
     canAcceptAll: boolean;
@@ -34,7 +41,7 @@ const badgeFor: Record<FlagType, { type: "legal" | "brand" | "draft"; words: str
     toFill: { type: "draft", words: "To fill in" },
 };
 
-function FlagCard({ flag }: { flag: Flag }) {
+function FlagCard({ flag, onUseSuggestion, onKeepFlag, onShowPart }: FlagActions & { flag: Flag }) {
     const badge = badgeFor[flag.type];
 
     return (
@@ -51,17 +58,17 @@ function FlagCard({ flag }: { flag: Flag }) {
                 )}
                 <CardActions className={styles.flagActions}>
                     {flag.suggestion && (
-                        <Button variant="secondary" onClick={() => console.log("use", flag.id)}>Use this</Button>
+                        <Button variant="secondary" onClick={() => onUseSuggestion(flag.id)}>Use this</Button>
                     )}
-                    <Button variant="quiet" onClick={() => console.log("keep", flag.id)}>Keep mine</Button>
-                    <Button variant="quiet" onClick={() => console.log("show", flag.id)}>Show me</Button>
+                    <Button variant="quiet" onClick={() => onKeepFlag(flag.id)}>Keep mine</Button>
+                    <Button variant="quiet" onClick={() => onShowPart(flag.partId)}>Show me</Button>
                 </CardActions>
             </CardBody>
         </Card>
     );
 }
 
-function FlagList({ flags, intro }: { flags: Flag[]; intro: string }) {
+function FlagList({ flags, intro, ...actions }: FlagActions & { flags: Flag[]; intro: string }) {
     if (flags.length === 0) {
         return <p className={styles.quiet}>Wording problems show up here as you write.</p>;
     }
@@ -72,7 +79,7 @@ function FlagList({ flags, intro }: { flags: Flag[]; intro: string }) {
             <ul className={styles.flagList}>
                 {flags.map((flag) => (
                     <li key={flag.id}>
-                        <FlagCard flag={flag} />
+                        <FlagCard flag={flag} {...actions} />
                     </li>
                 ))}
             </ul>
@@ -92,6 +99,7 @@ type OverviewProps = Pick<
     | "onAcceptAll"
     | "onDiscardAll"
     | "onUndo"
+    | keyof FlagActions
 >;
 
 function Overview({
@@ -105,6 +113,9 @@ function Overview({
     onAcceptAll,
     onDiscardAll,
     onUndo,
+    onUseSuggestion,
+    onKeepFlag,
+    onShowPart,
 }: OverviewProps) {
     const statusRef = useRef<HTMLHeadingElement>(null);
     const [tab, setTab] = useState<"checks" | "ask">("checks");
@@ -121,6 +132,16 @@ function Overview({
     function handleDiscardAll() {
         statusRef.current?.focus();
         onDiscardAll();
+    }
+
+    function handleUse(flagId: string) {
+        statusRef.current?.focus();
+        onUseSuggestion(flagId);
+    }
+
+    function handleKeep(flagId: string) {
+        statusRef.current?.focus();
+        onKeepFlag(flagId);
     }
 
     return (
@@ -142,7 +163,13 @@ function Overview({
                 onChange={setTab}
             />
             {tab === "checks" ? (
-                <FlagList flags={flags} intro="Fix these before you send it for review." />
+                <FlagList
+                    flags={flags}
+                    intro="Fix these before you send it for review."
+                    onUseSuggestion={handleUse}
+                    onKeepFlag={handleKeep}
+                    onShowPart={onShowPart}
+                />
             ) : (
                 <p className={styles.quiet}>Ask AI about this draft. Coming soon.</p>
             )}
@@ -154,8 +181,6 @@ function Overview({
     );
 }
 
-const partFields: PartField[] = ["dateline", "heading", "text", "attribution"];
-
 function fieldLabel(field: PartField, kind: StoryPart["kind"]) {
     if (field === "dateline") return "Dateline";
     if (field === "heading") return "Heading";
@@ -163,7 +188,7 @@ function fieldLabel(field: PartField, kind: StoryPart["kind"]) {
     return kind === "quote" ? "Quote" : "Text";
 }
 
-type PartEditorProps = {
+type PartEditorProps = FlagActions & {
     part: StoryPart;
     flags: Flag[];
     onEdit: (field: PartField, value: string) => void;
@@ -174,13 +199,35 @@ type PartEditorProps = {
     onUndo: () => void;
 };
 
-function PartEditor({ part, flags, onEdit, onClose, canUndo, onAccept, onReject, onUndo }: PartEditorProps) {
+function PartEditor({
+    part,
+    flags,
+    onEdit,
+    onClose,
+    canUndo,
+    onAccept,
+    onReject,
+    onUndo,
+    onUseSuggestion,
+    onKeepFlag,
+    onShowPart,
+}: PartEditorProps) {
     const firstFieldRef = useRef<HTMLTextAreaElement>(null);
     const fields = partFields.filter((field) => part[field] !== undefined);
 
     useEffect(() => {
         firstFieldRef.current?.focus();
     }, []);
+
+    function handleUse(flagId: string) {
+        firstFieldRef.current?.focus();
+        onUseSuggestion(flagId);
+    }
+
+    function handleKeep(flagId: string) {
+        firstFieldRef.current?.focus();
+        onKeepFlag(flagId);
+    }
 
     return (
         <>
@@ -214,7 +261,13 @@ function PartEditor({ part, flags, onEdit, onClose, canUndo, onAccept, onReject,
                 <Button variant="secondary" onClick={() => console.log("rewrite", part.id)}>Rewrite with AI</Button>
                 <Button variant="quiet" onClick={() => console.log("shorten", part.id)}>Shorten</Button>
             </div>
-            <FlagList flags={flags} intro="Checks for this part." />
+            <FlagList
+                flags={flags}
+                intro="Checks for this part."
+                onUseSuggestion={handleUse}
+                onKeepFlag={handleKeep}
+                onShowPart={onShowPart}
+            />
             <footer className={styles.footer}>
                 <div className={styles.row}>
                     <Button variant="quiet" onClick={() => console.log("move up", part.id)}>Move up</Button>
@@ -251,6 +304,9 @@ export default function ReviewSidebar({
                     onAccept={() => onAcceptPart(selectedPart.id)}
                     onReject={() => onRejectPart(selectedPart.id)}
                     onUndo={rest.onUndo}
+                    onUseSuggestion={rest.onUseSuggestion}
+                    onKeepFlag={rest.onKeepFlag}
+                    onShowPart={rest.onShowPart}
                 />
             ) : (
                 <Overview flags={flags} {...rest} />

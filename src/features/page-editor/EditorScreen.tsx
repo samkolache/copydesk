@@ -1,5 +1,6 @@
 "use client";
 import { useRef, type ComponentProps } from "react";
+import { flushSync } from "react-dom";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
 import { hasFinishedSuggestions, hasSuggestions, type PartField } from "./storyReducer";
@@ -23,6 +24,8 @@ type EditorScreenProps = {
     onClosePart: () => void;
     onAcceptPart: (partId: string) => void;
     onRejectPart: (partId: string) => void;
+    onUseSuggestion: (flagId: string) => void;
+    onKeepFlag: (flagId: string) => void;
     onAcceptAll: () => void;
     onDiscardAll: () => void;
     onUndo: () => void;
@@ -45,6 +48,8 @@ export default function EditorScreen({
     onClosePart,
     onAcceptPart,
     onRejectPart,
+    onUseSuggestion,
+    onKeepFlag,
     onAcceptAll,
     onDiscardAll,
     onUndo,
@@ -80,6 +85,11 @@ export default function EditorScreen({
         onRejectPart(partId);
     }
 
+    function handleShow(partId: string) {
+        if (partId !== selectedPartId) flushSync(() => onSelectPart(partId));
+        stageRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
+    }
+
     return (
         <div className={styles.screen}>
             <div ref={stageRef} className={styles.stage}>
@@ -109,6 +119,9 @@ export default function EditorScreen({
                 onClosePart={handleClose}
                 onAcceptPart={handleAccept}
                 onRejectPart={handleReject}
+                onUseSuggestion={onUseSuggestion}
+                onKeepFlag={onKeepFlag}
+                onShowPart={handleShow}
                 onAcceptAll={onAcceptAll}
                 onDiscardAll={onDiscardAll}
                 onUndo={onUndo}
