@@ -29,7 +29,7 @@ export type Flag = {
     words: string;
     why: string;
     suggestion?: string;
-    source?: "ai";
+    source?: "ai" | "cleanup";
 };
 
 export const placeholderStory = {

@@ -12,7 +12,7 @@ function sameProblem(finding: Finding, flag: Flag, fromCode: boolean) {
     return insideFlag || (aroundFlag && !fromCode);
 }
 
-export function mergeFindings({ parts, draftFlags, keptFlagIds }: Story, findings: Finding[]) {
+export function mergeFindings({ parts, draftFlags, keptFlagIds }: Story, findings: Finding[], source: Flag["source"] = "ai") {
     const onPage = new Set(findFlags(parts, draftFlags).map((flag) => flag.id));
     const flags = draftFlags.filter(
         (flag) => flag.source !== "ai" || keptFlagIds.includes(flag.id) || !onPage.has(flag.id),
@@ -23,7 +23,7 @@ export function mergeFindings({ parts, draftFlags, keptFlagIds }: Story, finding
         const shown = findFlags(parts, flags);
         if (shown.some((flag) => sameProblem(finding, flag, !flags.includes(flag)))) continue;
 
-        const flag: Flag = { ...finding, id: `${finding.partId}:${finding.words}`, source: "ai" };
+        const flag: Flag = { ...finding, id: `${finding.partId}:${finding.words}`, source };
         if (!findFlags(parts, [flag]).includes(flag)) continue;
 
         flags.push(flag);

@@ -65,6 +65,7 @@ function check(rule: string, problems: string[]): Check {
     return { rule, passed: problems.length === 0, problems };
 }
 
+export const bannedWordsRule = "No banned words";
 export const paragraphRule = "Paragraphs are 2 or 3 sentences";
 
 export function checkParts(parts: Part[], kind: DraftKind): Check[] {
@@ -101,7 +102,7 @@ export function checkParts(parts: Part[], kind: DraftKind): Check[] {
             paragraphRule,
             badParagraphs.map((part) => `${sentenceCount(part.text)} sentences: ${shorten(part.text)}`),
         ),
-        check("No banned words", bannedHits),
+        check(bannedWordsRule, bannedHits),
         check("Every quote says who said it", quotesWithoutWho.map((part) => `No attribution after ${shorten(part.text)}`)),
         check(
             "Headline and subhead have no placeholders",

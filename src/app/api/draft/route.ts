@@ -4,23 +4,14 @@ import { cachedSystem } from "@/lib/draft/cachedSystem";
 import { loadWritingFiles } from "@/lib/draft/loadWritingFiles";
 import { describeError } from "@/lib/draft/describeError";
 import { encodeEvent, type DraftEvent } from "@/lib/draft/draftEvents";
-import { checkFiles, fileKind, imageMediaType, type ContextFile } from "@/lib/draft/contextFiles";
 import { logError, logRequest } from "@/lib/draft/logRequest";
 import { createRateLimiter, getVisitor, tooManyRequests } from "@/lib/draft/rateLimit";
+import { readBrief } from "@/lib/draft/readBrief";
 
 export const maxDuration = 300;
 
 const client = new Anthropic();
 const secondsToWait = createRateLimiter({ limit: 5, windowMs: 60_000 });
-
-async function readContextFile(file: File): Promise<ContextFile> {
-    if (fileKind(file.name) === "text") {
-        return { kind: "text", name: file.name, text: await file.text() };
-    }
-
-    const data = Buffer.from(await file.arrayBuffer()).toString("base64");
-    return { kind: "image", name: file.name, mediaType: imageMediaType(file.name), data };
-}
 
 function badRequest(message: string) {
     return Response.json({ error: message }, { status: 400 });
@@ -32,21 +23,11 @@ export async function POST(request: Request) {
 
     const form = await request.formData();
 
-    const kind = form.get("kind");
-    const product = form.get("product");
-    const detail = form.get("detail");
-    const uploads = form.getAll("files").filter((value): value is File => value instanceof File);
+    const read = await readBrief(form);
+    if ("problem" in read) return badRequest(read.problem);
 
-    if (kind !== "newsroom" && kind !== "story") return badRequest("Pick Newsroom post or Story.");
-    if (typeof product !== "string" || !product.trim()) return badRequest("Add a product name.");
-    if (typeof detail !== "string") return badRequest("Add what's great about it.");
-
-    const problem = checkFiles(uploads);
-    if (problem) return badRequest(problem);
-
-    const contextFiles = await Promise.all(uploads.map(readContextFile));
     const writingFiles = await loadWritingFiles();
-    const prompt = buildPrompt({ kind, product, detail, files: contextFiles }, writingFiles);
+    const prompt = buildPrompt(read.brief, writingFiles);
 
     const force = process.env.NODE_ENV === "production" ? null : form.get("force");
     const headers = { "Content-Type": "application/x-ndjson; charset=utf-8" };

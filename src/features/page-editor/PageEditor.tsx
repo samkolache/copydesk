@@ -2,13 +2,14 @@
 import { useEffect, useReducer } from "react";
 import { useDraftStream, type DraftBrief, type DraftStreamState } from "@/hooks/useDraftStream";
 import { parseDraft } from "@/lib/draft/parseDraft";
-import { aiDraft, yourDraft } from "./draftMessages";
+import { aiDraft, tidyingDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
-import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize } from "./storyReducer";
+import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize, unreviewedParts } from "./storyReducer";
 import { forDisplay, toFlags, toStoryParts } from "./toStory";
 import { useChat } from "./useChat";
 import { useReview } from "./useReview";
 import { useRewrite } from "./useRewrite";
+import { useTidy } from "./useTidy";
 
 type PageEditorProps = DraftBrief & {
     date: { iso: string; label: string };
@@ -62,6 +63,7 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
     const { askForRewrite, stopRewrite } = useRewrite(story, dispatch, brief.kind);
     const { askForReview } = useReview(story, dispatch, brief.kind);
     const { ask, stopAnswer } = useChat(story, dispatch, brief.kind);
+    useTidy(story, dispatch, brief);
     const finishedWell = state.status === "done" && state.stopReason === "end_turn";
 
     useEffect(() => {
@@ -70,7 +72,7 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
             return;
         }
         const parts = toStoryParts(parseDraft(draft));
-        dispatch({ type: "load", parts: forDisplay(parts), flags: toFlags(parts), cutOff: !finishedWell });
+        dispatch({ type: "load", parts: forDisplay(parts), flags: toFlags(parts), cutOff: !finishedWell, tidy: finishedWell });
     }, [writing, draft, finishedWell]);
 
     function handleTryAgain() {
@@ -78,28 +80,26 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
         tryAgain();
     }
 
-    const action = writing
-        ? { label: "Stop", onClick: stop }
-        : finishedWell
-          ? undefined
-          : { label: "Try again", onClick: handleTryAgain };
-
-    const canEdit = !writing && story.parts.length > 0;
-    const parts = canEdit ? story.parts : forDisplay(toStoryParts(parseDraft(draft)));
+    const isLoaded = !writing && story.parts.length > 0;
+    const parts = isLoaded ? story.parts : forDisplay(toStoryParts(parseDraft(draft)));
+    const isTidying = finishedWell && parts.length > 0 && (!isLoaded || story.isTidying);
+    const canEdit = isLoaded && !isTidying;
     const isYours = canEdit && !hasSuggestions(story.parts);
+    const messages = isTidying ? tidyingDraft : isYours ? yourDraft : { banner: bannerFor(state), status: statusFor(state) };
 
-    function handleAcceptAll() {
-        dispatch({ type: "acceptAll" });
-        askForReview();
+    function actionFor() {
+        if (writing) return { label: "Stop", onClick: stop };
+        if (isTidying) return { label: "Stop", onClick: () => dispatch({ type: "tidyStop" }) };
+        return finishedWell ? undefined : { label: "Try again", onClick: handleTryAgain };
     }
 
     return (
         <EditorScreen
             kindLabel={kindLabels[brief.kind]}
             date={date}
-            banner={isYours ? yourDraft.banner : bannerFor(state)}
-            action={action}
-            status={isYours ? yourDraft.status : statusFor(state)}
+            banner={messages.banner}
+            action={actionFor()}
+            status={messages.status}
             voice={voices[brief.kind]}
             canEdit={canEdit}
             canUndo={story.past.length > 0}
@@ -118,12 +118,14 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
             onDeletePart={(partId) => dispatch({ type: "delete", partId })}
             onUseSuggestion={(flagId) => dispatch({ type: "useSuggestion", flagId })}
             onKeepFlag={(flagId) => dispatch({ type: "keep", flagId })}
-            onAcceptAll={handleAcceptAll}
+            onAcceptAll={() => dispatch({ type: "acceptAll" })}
             onDiscardAll={() => dispatch({ type: "discardAll" })}
             onUndo={() => dispatch({ type: "undo" })}
             onSend={() => dispatch({ type: "send" })}
             onBackToEditing={() => dispatch({ type: "backToEditing" })}
             review={story.review}
+            unreviewed={unreviewedParts(story)}
+            isSendReminderOpen={story.sendReminder === "open"}
             onReview={askForReview}
             rewrites={story.rewrites}
             onRewrite={askForRewrite}

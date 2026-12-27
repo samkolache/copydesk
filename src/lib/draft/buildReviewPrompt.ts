@@ -1,5 +1,6 @@
 import { partLabels, safeText, type RewritePartType } from "./buildPartPrompt";
-import type { DraftKind, DraftPrompt, WritingFiles } from "./buildPrompt";
+import { briefContent, type DraftInput, type DraftKind, type DraftPrompt, type WritingFiles } from "./buildPrompt";
+import { findBannedWords } from "./checkDraft";
 
 export const maxReviewLength = 50_000;
 
@@ -68,15 +69,31 @@ export function partBlock(part: ReviewPart) {
     return [`<part id="${part.id}" type="${partLabels[part.type]}">`, ...lines, "</part>"].join("\n");
 }
 
+function bannedBlock(parts: ReviewPart[]) {
+    const lines = parts
+        .filter((part) => part.type !== "quote")
+        .flatMap((part) =>
+            findBannedWords(`${part.heading ?? ""}\n${part.text}`).map(({ found }) => `${part.id}: ${found}`),
+        );
+    return `<banned>\n${lines.join("\n") || "none"}\n</banned>`;
+}
+
 export function buildReviewPrompt(
     { kind, parts }: ReviewRequest,
     files: Omit<WritingFiles, "instructions">,
     instructions: string,
+    brief?: DraftInput,
 ): DraftPrompt {
     const kindFile = kind === "story" ? files.story : files.newsroom;
+    const story = parts.map(partBlock).join("\n\n");
 
     return {
         system: [files.baseline, kindFile, instructions].join("\n\n"),
-        messages: [{ role: "user", content: parts.map(partBlock).join("\n\n") }],
+        messages: [
+            {
+                role: "user",
+                content: brief ? [...briefContent(brief), { type: "text", text: `${story}\n\n${bannedBlock(parts)}` }] : story,
+            },
+        ],
     };
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import Badge from "@/components/badge/Badge";
 import Banner from "@/components/banner/Banner";
 import Button from "@/components/button/Button";
@@ -44,6 +44,9 @@ type ReviewSidebarProps = FlagActions & {
     onBackToEditing: () => void;
     review: Review;
     canReview: boolean;
+    unreviewed: StoryPart[];
+    isSendReminderOpen: boolean;
+    reminderRef: Ref<HTMLParagraphElement>;
     onReview: () => void;
     rewrites: Rewrite[];
     onRewrite: (partId: string, task: RewriteTask) => void;
@@ -62,6 +65,8 @@ const badgeFor: Record<FlagType, { type: "legal" | "brand" | "draft"; words: str
     toFill: { type: "draft", words: "To fill in" },
 };
 
+const noFlags = "Wording problems show up here as you write.";
+
 function FlagCard({ flag, onUseSuggestion, onKeepFlag, onShowPart }: FlagActions & { flag: Flag }) {
     const badge = badgeFor[flag.type];
 
@@ -70,7 +75,7 @@ function FlagCard({ flag, onUseSuggestion, onKeepFlag, onShowPart }: FlagActions
             <CardBody className={styles.flagBody}>
                 <div className={styles.row}>
                     <Badge type={badge.type}>{badge.words}</Badge>
-                    {flag.source === "ai" && <Badge type="draft">AI</Badge>}
+                    {flag.source && <Badge type="draft">AI</Badge>}
                 </div>
                 <p className={styles.flagWhy}>
                     <strong>{flag.words.startsWith("[") ? flag.words : `“${flag.words}”`}</strong> {flag.why}
@@ -92,21 +97,45 @@ function FlagCard({ flag, onUseSuggestion, onKeepFlag, onShowPart }: FlagActions
     );
 }
 
-function FlagList({ flags, intro, ...actions }: FlagActions & { flags: Flag[]; intro: string }) {
-    if (flags.length === 0) {
-        return <p className={styles.quiet}>Wording problems show up here as you write.</p>;
-    }
+type FlagListProps = FlagActions & { flags: Flag[] };
+
+function FlagCards({ flags, ...actions }: FlagListProps) {
+    return (
+        <ul className={styles.flagList}>
+            {flags.map((flag) => (
+                <li key={flag.id}>
+                    <FlagCard flag={flag} {...actions} />
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+const flagGroups: { label: string; hint: string; types: FlagType[] }[] = [
+    { label: "Fill in", hint: "Facts the AI didn’t have.", types: ["toFill"] },
+    { label: "Confirm", hint: "Claims that may need proof.", types: ["legal"] },
+    { label: "Reword", hint: "Wording that breaks a brand or style rule.", types: ["brand", "style"] },
+];
+
+function NeedsInput({ flags, ...actions }: FlagListProps) {
+    const groups = flagGroups
+        .map((group) => ({ ...group, flags: flags.filter((flag) => group.types.includes(flag.type)) }))
+        .filter((group) => group.flags.length > 0);
+
+    if (groups.length === 0) return <p className={styles.quiet}>{noFlags}</p>;
 
     return (
         <>
-            <p className={styles.quiet}>{intro}</p>
-            <ul className={styles.flagList}>
-                {flags.map((flag) => (
-                    <li key={flag.id}>
-                        <FlagCard flag={flag} {...actions} />
-                    </li>
-                ))}
-            </ul>
+            <h3 className={styles.groupLabel}>Needs your input</h3>
+            {groups.map((group) => (
+                <section key={group.label} aria-label={group.label} className={styles.group}>
+                    <div>
+                        <h4 className={styles.groupLabel}>{group.label}</h4>
+                        <p className={styles.quiet}>{group.hint}</p>
+                    </div>
+                    <FlagCards flags={group.flags} {...actions} />
+                </section>
+            ))}
         </>
     );
 }
@@ -128,7 +157,20 @@ function reviewMessage(review: Review) {
     }
 }
 
-function ReviewRequest({ review, canReview, onReview }: Pick<ReviewSidebarProps, "review" | "canReview" | "onReview">) {
+function changedMessage(parts: StoryPart[]) {
+    const onlyParagraphs = parts.every(({ kind }) => kind === "opening" || kind === "paragraph");
+    const changed = onlyParagraphs
+        ? count(parts.length, "paragraph", "paragraphs")
+        : count(parts.length, "part", "parts");
+    return `You’ve changed ${changed} since the last review.`;
+}
+
+function ReviewRequest({
+    review,
+    canReview,
+    unreviewed,
+    onReview,
+}: Pick<ReviewSidebarProps, "review" | "canReview" | "unreviewed" | "onReview">) {
     const message = reviewMessage(review);
 
     return (
@@ -144,6 +186,9 @@ function ReviewRequest({ review, canReview, onReview }: Pick<ReviewSidebarProps,
                     Review with AI
                 </Button>
             </div>
+            {unreviewed.length > 0 && review.status !== "running" && (
+                <p className={styles.quiet}>{changedMessage(unreviewed)}</p>
+            )}
             {message && <Banner variant={message.variant}>{message.text}</Banner>}
         </>
     );
@@ -166,6 +211,9 @@ type OverviewProps = Pick<
     | "onSend"
     | "review"
     | "canReview"
+    | "unreviewed"
+    | "isSendReminderOpen"
+    | "reminderRef"
     | "onReview"
     | "rewrites"
     | "onAcceptRewrite"
@@ -196,6 +244,9 @@ function Overview({
     onSend,
     review,
     canReview,
+    unreviewed,
+    isSendReminderOpen,
+    reminderRef,
     onReview,
     rewrites,
     onAcceptRewrite,
@@ -229,6 +280,12 @@ function Overview({
         onDiscardAll();
     }
 
+    function handleReviewFirst() {
+        statusRef.current?.focus();
+        onTabChange("checks");
+        onReview();
+    }
+
     function handleUse(flagId: string) {
         statusRef.current?.focus();
         onUseSuggestion(flagId);
@@ -259,10 +316,9 @@ function Overview({
             />
             {tab === "checks" ? (
                 <>
-                    <ReviewRequest review={review} canReview={canReview} onReview={onReview} />
-                    <FlagList
+                    <ReviewRequest review={review} canReview={canReview} unreviewed={unreviewed} onReview={onReview} />
+                    <NeedsInput
                         flags={flags}
-                        intro="Fix these before you send it."
                         onUseSuggestion={handleUse}
                         onKeepFlag={handleKeep}
                         onShowPart={onShowPart}
@@ -282,6 +338,17 @@ function Overview({
                     onRejectEdit={onRejectRewrite}
                     onShowPart={onShowPart}
                 />
+            )}
+            {isSendReminderOpen && (
+                <section aria-label="Before you send" className={styles.group}>
+                    <Banner ref={reminderRef} tabIndex={-1} variant="warning">
+                        {`${changedMessage(unreviewed)} You can review first or send it as it is.`}
+                    </Banner>
+                    <div className={styles.row}>
+                        <Button variant="secondary" onClick={handleReviewFirst}>Review first</Button>
+                        <Button variant="quiet" disabled={!canSend} onClick={onSend}>Send anyway</Button>
+                    </div>
+                </section>
             )}
             <footer className={styles.footer}>
                 <Button
@@ -463,13 +530,10 @@ function PartEditor({
                     onStop={onStopRewrite}
                 />
             )}
-            <FlagList
-                flags={flags}
-                intro="Checks for this part."
-                onUseSuggestion={handleUse}
-                onKeepFlag={handleKeep}
-                onShowPart={onShowPart}
-            />
+            <p className={styles.quiet}>{flags.length > 0 ? "Checks for this part." : noFlags}</p>
+            {flags.length > 0 && (
+                <FlagCards flags={flags} onUseSuggestion={handleUse} onKeepFlag={handleKeep} onShowPart={onShowPart} />
+            )}
             <footer className={styles.footer}>
                 {isMovable(part) && (
                     <div className={styles.row}>

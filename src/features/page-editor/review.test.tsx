@@ -39,9 +39,11 @@ const findings = [
     { partId: "about", words: "easy to live with", type: "style", why: "is vague." },
 ];
 
-it("reviews after Accept all and shows findings as AI cards that Use this and Keep mine work on", async () => {
+it("shows findings as AI cards that Use this and Keep mine work on", async () => {
     render(<PlaceholderEditor />);
     press("Accept all");
+    expect(fetchMock).not.toHaveBeenCalled();
+    press("Review with AI");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe("/api/review");
     const body = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
@@ -81,4 +83,62 @@ it("ignores a finding about words that were edited away during the review", asyn
     press("Done");
     await answer(Response.json({ findings }));
     expect(aiCards()).toHaveLength(1);
+});
+
+function editFirstParagraph(value: string) {
+    fireEvent.click(within(article()).getByText(/Take them out of the case/));
+    fireEvent.change(sidebar().getByLabelText("Text"), { target: { value } });
+    press("Done");
+}
+const reminder = "You’ve changed 1 paragraph since the last review.";
+
+it("shows how much has changed since the last review, until a review or an undo clears it", async () => {
+    render(<PlaceholderEditor />);
+    press("Accept all");
+    editFirstParagraph("Mine now.");
+    expect(sidebar().getByText(reminder)).toBeInTheDocument();
+    press("Undo");
+    expect(sidebar().queryByText(reminder)).toBeNull();
+
+    editFirstParagraph("Mine now.");
+    press("Review with AI");
+    await answer(Response.json({ findings: [] }));
+    expect(sidebar().queryByText(reminder)).toBeNull();
+    press("Send");
+    expect(within(article()).getByRole("status")).toHaveTextContent("Sent.");
+});
+
+it("moves focus to the Send reminder, and sends anyway", () => {
+    render(<PlaceholderEditor />);
+    press("Accept all");
+    editFirstParagraph("Mine now.");
+    press("Send");
+    const banner = sidebar().getByText(/You can review first/);
+    expect(banner).toHaveFocus();
+    expect(banner).toHaveAttribute("role", "status");
+    expect(button("Send")).toBeEnabled();
+    press("Send anyway");
+    expect(within(article()).getByRole("status")).toHaveFocus();
+});
+
+it("reviews first from the Send reminder, and opens Checks", () => {
+    render(<PlaceholderEditor />);
+    press("Accept all");
+    editFirstParagraph("Mine now.");
+    fireEvent.click(sidebar().getByRole("radio", { name: "Ask AI" }));
+    press("Send");
+    press("Review first");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sidebar().getByRole("status")).toHaveTextContent("AI is reviewing your story...");
+    expect(sidebar().getByRole("heading", { level: 2 })).toHaveFocus();
+    expect(sidebar().queryByRole("button", { name: "Send anyway" })).toBeNull();
+});
+
+it("groups the checks by what the writer has to do", () => {
+    render(<PlaceholderEditor />);
+    const words = (group: string) =>
+        within(sidebar().getByRole("region", { name: group })).getAllByRole("listitem").map((item) => item.textContent);
+    expect(words("Fill in").every((text) => text?.includes("["))).toBe(true);
+    expect(words("Confirm")).toHaveLength(2);
+    expect(words("Reword")).toHaveLength(1);
 });

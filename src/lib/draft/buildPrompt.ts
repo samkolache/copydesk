@@ -46,11 +46,8 @@ function fileBlocks(file: ContextFile): Anthropic.ContentBlockParam[] {
     ];
 }
 
-export function buildPrompt(input: DraftInput, files: WritingFiles): DraftPrompt {
-    const kindFile = input.kind === "story" ? files.story : files.newsroom;
+export function briefContent(input: DraftInput): Anthropic.ContentBlockParam[] {
     const labels = kindLabels[input.kind];
-
-    const system = [files.baseline, kindFile, files.instructions].join("\n\n");
 
     const brief = [
         "<brief>",
@@ -60,13 +57,14 @@ export function buildPrompt(input: DraftInput, files: WritingFiles): DraftPrompt
         "</brief>",
     ].join("\n");
 
-    const content: Anthropic.ContentBlockParam[] = [
-        ...input.files.flatMap(fileBlocks),
-        { type: "text", text: brief },
-    ];
+    return [...input.files.flatMap(fileBlocks), { type: "text", text: brief }];
+}
+
+export function buildPrompt(input: DraftInput, files: WritingFiles): DraftPrompt {
+    const kindFile = input.kind === "story" ? files.story : files.newsroom;
 
     return {
-        system,
-        messages: [{ role: "user", content }],
+        system: [files.baseline, kindFile, files.instructions].join("\n\n"),
+        messages: [{ role: "user", content: briefContent(input) }],
     };
 }

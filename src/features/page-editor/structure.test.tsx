@@ -145,6 +145,7 @@ it("leaves an empty new part out of the sent story, and shows an image that has 
     type("Caption", "The case next to a phone");
     press("Done");
     press("Send");
+    press("Send anyway");
     expect(card().queryByText(/^Empty/)).toBeNull();
     expect(card().getByText("Image placeholder")).toBeInTheDocument();
     expect(card().getByText("The case next to a phone")).toBeInTheDocument();
