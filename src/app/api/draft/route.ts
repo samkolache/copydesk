@@ -1,11 +1,17 @@
 import Anthropic from "@anthropic-ai/sdk"
 import { buildPrompt } from "@/lib/draft/buildPrompt";
+import { cachedSystem } from "@/lib/draft/cachedSystem";
 import { loadWritingFiles } from "@/lib/draft/loadWritingFiles";
 import { describeError } from "@/lib/draft/describeError";
 import { encodeEvent, type DraftEvent } from "@/lib/draft/draftEvents";
 import { checkFiles, fileKind, imageMediaType, type ContextFile } from "@/lib/draft/contextFiles";
+import { logError, logRequest } from "@/lib/draft/logRequest";
+import { createRateLimiter, getVisitor, tooManyRequests } from "@/lib/draft/rateLimit";
+
+export const maxDuration = 300;
 
 const client = new Anthropic();
+const secondsToWait = createRateLimiter({ limit: 5, windowMs: 60_000 });
 
 async function readContextFile(file: File): Promise<ContextFile> {
     if (fileKind(file.name) === "text") {
@@ -21,6 +27,9 @@ function badRequest(message: string) {
 }
 
 export async function POST(request: Request) {
+    const wait = secondsToWait(getVisitor(request.headers));
+    if (wait > 0) return tooManyRequests(wait);
+
     const form = await request.formData();
 
     const kind = form.get("kind");
@@ -39,10 +48,6 @@ export async function POST(request: Request) {
     const writingFiles = await loadWritingFiles();
     const prompt = buildPrompt({ kind, product, detail, files: contextFiles }, writingFiles);
 
-    console.log("=== SYSTEM ===\n" + prompt.system);
-    console.log("=== MESSAGES ===\n" + JSON.stringify(prompt.messages, (key, value) =>
-        key === "data" ? `[${value.length} base64 characters]` : value, 2));
-
     const force = process.env.NODE_ENV === "production" ? null : form.get("force");
     const headers = { "Content-Type": "application/x-ndjson; charset=utf-8" };
 
@@ -56,7 +61,7 @@ export async function POST(request: Request) {
     const stream = draftClient.messages.stream({
         model: "claude-opus-5-5",
         max_tokens: force === "max_tokens" ? 100 : 64000,
-        system: prompt.system,
+        system: cachedSystem(prompt.system),
         messages: prompt.messages,
     }, {
         signal: request.signal,
@@ -92,17 +97,21 @@ export async function POST(request: Request) {
 
             try {
                 const message = await stream.finalMessage();
+                logRequest("draft", message);
                 send({ type: "done", stopReason: message.stop_reason });
                 end();
             } catch (error) {
-                if (finished || request.signal.aborted) return;
-                console.error(error);
+                if (finished || request.signal.aborted) {
+                    logRequest("draft", stream.currentMessage, "stopped");
+                    return;
+                }
+                logRequest("draft", stream.currentMessage, "failed");
+                logError("draft", error);
                 send({ type: "error", message: describeError(error) });
                 end();
             }
         },
         cancel() {
-            console.log("Draft stopped by the browser. Cancelling the request to Claude.");
             finished = true;
             stream.abort();
         },
