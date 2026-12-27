@@ -23,10 +23,11 @@ describe("toStoryParts", () => {
         expect(parts[2]).toMatchObject({ kind: "opening", dateline: "AUSTIN, TEXAS" });
     });
 
-    it("joins a quote and who said it into one part", () => {
+    it("keeps a quote and who said it as two fields of one part", () => {
         expect(parts[3]).toMatchObject({
             kind: "quote",
-            text: "“We wanted them to last,” said [[CONFIRM: executive name and title]].",
+            text: "We wanted them to last",
+            attribution: "[[CONFIRM: executive name and title]]",
         });
     });
 

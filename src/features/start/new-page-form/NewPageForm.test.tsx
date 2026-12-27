@@ -94,11 +94,11 @@ describe("NewPageForm", () => {
         expect(screen.getByRole("button", { name: "Write my draft" })).toBeDisabled();
     });
 
-    it("stays disabled when a field is over its limit", () => {
+    it("accepts long text, with no character limit", () => {
         render(<NewPageForm />);
-        fireEvent.change(productField(), { target: { value: "x".repeat(31) } });
-        fireEvent.change(detailField()!, { target: { value: "Wakes you up gently" } });
-        expect(screen.getByRole("button", { name: "Write my draft" })).toBeDisabled();
+        fireEvent.change(productField(), { target: { value: "a".repeat(200) } });
+        fireEvent.change(detailField()!, { target: { value: "b".repeat(500) } });
+        expect(screen.getByRole("button", { name: "Write my draft" })).toBeEnabled();
     });
 
     it("only needs the product name for I'll write it", () => {

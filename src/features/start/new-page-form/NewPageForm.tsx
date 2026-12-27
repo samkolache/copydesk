@@ -36,11 +36,8 @@ const modes = [
 
 type Mode = (typeof modes)[number]["value"];
 
-const PRODUCT_LIMIT = 30;
-const DETAIL_LIMIT = 80;
-
-function isReady(text: string, limit: number) {
-    return text.trim().length > 0 && text.length <= limit;
+function isReady(text: string) {
+    return text.trim().length > 0;
 }
 
 export default function NewPageForm() {
@@ -54,7 +51,7 @@ export default function NewPageForm() {
 
     const { description, detailLabel, detailHint } = kindDetails[kind];
     const aiWrites = mode === "ai";
-    const canSubmit = isReady(product, PRODUCT_LIMIT) && (!aiWrites || isReady(detail, DETAIL_LIMIT));
+    const canSubmit = isReady(product) && (!aiWrites || isReady(detail));
 
     function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -100,7 +97,6 @@ export default function NewPageForm() {
                     label="Product name"
                     value={product}
                     onChange={(event) => setProduct(event.target.value)}
-                    characterLimit={PRODUCT_LIMIT}
                     required
                 />
 
@@ -109,7 +105,6 @@ export default function NewPageForm() {
                         label={detailLabel}
                         value={detail}
                         onChange={(event) => setDetail(event.target.value)}
-                        characterLimit={DETAIL_LIMIT}
                         helpText={detailHint}
                         required
                     />

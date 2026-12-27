@@ -1,7 +1,8 @@
 "use client";
-import type { ComponentProps } from "react";
+import { useRef, type ComponentProps } from "react";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
+import type { PartField } from "./storyReducer";
 import StoryCard from "./story-card/StoryCard";
 import styles from "./EditorScreen.module.css";
 
@@ -15,7 +16,11 @@ type EditorScreenProps = {
     hasAiDraft: boolean;
     parts: StoryPart[];
     flags: Flag[];
-    selectedPartId?: string | null;
+    selectedPartId: string | null;
+    canEdit: boolean;
+    onSelectPart: (partId: string) => void;
+    onEditPart: (partId: string, field: PartField, value: string) => void;
+    onClosePart: () => void;
 };
 
 export default function EditorScreen({
@@ -28,13 +33,32 @@ export default function EditorScreen({
     hasAiDraft,
     parts,
     flags,
-    selectedPartId = null,
+    selectedPartId,
+    canEdit,
+    onSelectPart,
+    onEditPart,
+    onClosePart,
 }: EditorScreenProps) {
     const selectedPart = parts.find((part) => part.id === selectedPartId) ?? null;
+    const stageRef = useRef<HTMLDivElement>(null);
+
+    function focusSelectedPart() {
+        stageRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    }
+
+    function handleSelect(partId: string) {
+        if (partId === selectedPartId) focusSelectedPart();
+        onSelectPart(partId);
+    }
+
+    function handleClose() {
+        focusSelectedPart();
+        onClosePart();
+    }
 
     return (
         <div className={styles.screen}>
-            <div className={styles.stage}>
+            <div ref={stageRef} className={styles.stage}>
                 <StoryCard
                     kindLabel={kindLabel}
                     date={date}
@@ -43,7 +67,8 @@ export default function EditorScreen({
                     parts={parts}
                     flags={flags}
                     selectedPartId={selectedPartId}
-                    onSelectPart={(id) => console.log("select", id)}
+                    canEdit={canEdit}
+                    onSelectPart={handleSelect}
                     onAdd={(kind) => console.log("add", kind)}
                 />
             </div>
@@ -53,6 +78,8 @@ export default function EditorScreen({
                 hasAiDraft={hasAiDraft}
                 flags={flags}
                 selectedPart={selectedPart}
+                onEditPart={onEditPart}
+                onClosePart={handleClose}
             />
         </div>
     );

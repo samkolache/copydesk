@@ -9,12 +9,6 @@ function show(text: string) {
     return text.replace(placeholderPattern, "[$1]").replace(unfinishedPlaceholder, "").trimEnd();
 }
 
-function quoteText(words: string, who: string | null) {
-    if (!who) return `“${words}”`;
-    if (words.startsWith("[[")) return `${words}, said ${who}.`;
-    return `“${words.replace(/[.,]$/, "")},” said ${who}.`;
-}
-
 function sectionKind(heading: string): StoryPart["kind"] {
     if (/^about\b/i.test(heading)) return "about";
     if (/contact/i.test(heading)) return "contact";
@@ -43,9 +37,15 @@ export function toStoryParts(parts: Part[]): StoryPart[] {
             heading = part.text;
         } else if (part.type === "quote") {
             const next = parts[index + 1];
-            const who = next?.type === "attribution" ? next.text : null;
-            if (who !== null) index++;
-            story.push({ id, kind: "quote", name: "Quote", text: quoteText(part.text, who) });
+            const hasAttribution = next?.type === "attribution";
+            if (hasAttribution) index++;
+            story.push({
+                id,
+                kind: "quote",
+                name: "Quote",
+                text: part.text,
+                attribution: hasAttribution ? next.text : "",
+            });
         } else if (part.type === "bullet" && parts[index - 1]?.type === "bullet" && story.length > 0) {
             const last = story[story.length - 1];
             story[story.length - 1] = { ...last, text: `${last.text}\n• ${part.text}` };
@@ -80,7 +80,7 @@ const placeholderFlag: Record<PlaceholderLabel, { type: FlagType; why: string }>
 
 export function toFlags(parts: StoryPart[]): Flag[] {
     return parts.flatMap((part) =>
-        [part.heading, part.dateline, part.text].flatMap((text, field) =>
+        [part.heading, part.dateline, part.text, part.attribution].flatMap((text, field) =>
             findPlaceholders(text ?? "").map((placeholder, index) => ({
                 id: `${part.id}-${field}-${index}`,
                 partId: part.id,
@@ -98,5 +98,6 @@ export function forDisplay(parts: StoryPart[]): StoryPart[] {
         text: show(part.text),
         heading: part.heading === undefined ? undefined : show(part.heading),
         dateline: part.dateline === undefined ? undefined : show(part.dateline),
+        attribution: part.attribution === undefined ? undefined : show(part.attribution),
     }));
 }

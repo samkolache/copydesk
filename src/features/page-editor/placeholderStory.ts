@@ -15,6 +15,7 @@ export type StoryPart = {
     text: string;
     dateline?: string;
     heading?: string;
+    attribution?: string;
 };
 
 export type FlagType = "legal" | "brand" | "style" | "toFill";
@@ -68,12 +69,14 @@ export const placeholderStory = {
             id: "quote",
             kind: "quote",
             name: "Quote",
-            text: "“We wanted Northfold Buds to feel like nothing at all,” said [NAME], Northfold’s [TITLE].",
+            text: "We wanted Northfold Buds to feel like nothing at all.",
+            attribution: "[NAME], Northfold’s [TITLE]",
         },
         {
             id: "availability",
-            kind: "paragraph",
+            kind: "section",
             name: "Price and availability",
+            heading: "Price and availability",
             text: "Northfold Buds will be available starting [DATE] for [PRICE] in Chalk, Moss and Ink. They can be ordered online or in Northfold stores.",
         },
         {

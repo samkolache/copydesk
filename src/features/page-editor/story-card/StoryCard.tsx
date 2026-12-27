@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import Banner from "@/components/banner/Banner";
 import Button from "@/components/button/Button";
 import type { Flag, StoryPart } from "../placeholderStory";
+import { quoteText } from "../quoteText";
 import styles from "./StoryCard.module.css";
 
 type BannerVariant = "primary" | "success" | "warning" | "error";
@@ -14,6 +15,7 @@ type StoryCardProps = {
     parts: StoryPart[];
     flags: Flag[];
     selectedPartId: string | null;
+    canEdit: boolean;
     onSelectPart: (partId: string) => void;
     onAdd: (kind: "paragraph" | "quote" | "image") => void;
 };
@@ -62,24 +64,29 @@ function PartBlock({
     part,
     flags,
     selected,
+    canEdit,
     onSelect,
 }: {
     part: StoryPart;
     flags: Flag[];
     selected: boolean;
+    canEdit: boolean;
     onSelect: () => void;
 }) {
     const classes = [styles.part, kindClass[part.kind], selected && styles.selected]
         .filter(Boolean)
         .join(" ");
+    const text = part.kind === "quote" ? quoteText(part.text, part.attribution ?? "") : part.text;
+    const isEmpty = !`${part.heading ?? ""}${part.dateline ?? ""}${text}`.trim();
 
     return (
-        <button type="button" className={classes} aria-pressed={selected} onClick={onSelect}>
+        <button type="button" className={classes} aria-pressed={selected} disabled={!canEdit} onClick={onSelect}>
             {part.heading && <span className={styles.partHeading}>{part.heading}</span>}
-            {(part.text || part.dateline) && <span className={styles.partText}>
+            {(text || part.dateline) && <span className={styles.partText}>
                 {part.dateline && <strong className={styles.dateline}>{part.dateline} </strong>}
-                <WithFlags text={part.text} flags={flags} />
+                <WithFlags text={text} flags={flags} />
             </span>}
+            {isEmpty && canEdit && <span className={styles.empty}>Empty {part.name.toLowerCase()}</span>}
         </button>
     );
 }
@@ -92,6 +99,7 @@ export default function StoryCard({
     parts,
     flags,
     selectedPartId,
+    canEdit,
     onSelectPart,
     onAdd,
 }: StoryCardProps) {
@@ -116,6 +124,7 @@ export default function StoryCard({
                         part={part}
                         flags={flags.filter((flag) => flag.partId === part.id)}
                         selected={part.id === selectedPartId}
+                        canEdit={canEdit}
                         onSelect={() => onSelectPart(part.id)}
                     />
                 </Fragment>
