@@ -11,11 +11,11 @@ A 5-minute path through Copydesk.
 
 ## The path
 
-### 0:00 The problem (30 seconds)
+### 0:00 The problem (25 seconds)
 
 **Say:** "A marketing writer gets a headline approved by her editor, then Legal rejects it. Copydesk can't make lawyers reply faster, but it can catch the avoidable problems before they see the copy."
 
-### 0:30 Write a brief (30 seconds)
+### 0:25 Write a brief (25 seconds)
 
 **Do:** On the start screen, keep **Newsroom post** and **AI writes a draft**. Fill in:
 
@@ -26,7 +26,7 @@ Click **Write my draft**.
 
 **Say:** "Two fields are enough. The writing rules live in Markdown files on the server, so a writer never has to write a prompt."
 
-### 1:00 Watch it stream (45 seconds)
+### 0:50 Watch it stream (40 seconds)
 
 **Do:** Let the draft fill in.
 
@@ -34,13 +34,13 @@ Click **Write my draft**.
 
 **If it's slow:** switch to the `/editor` tab and carry on from the next step. The quote there is written, so point to `[PRICE]` instead.
 
-### 1:45 Accept the draft (30 seconds)
+### 1:30 Accept the draft (25 seconds)
 
 **Do:** Point to the quote, which is a placeholder in square brackets, and its card in **Checks**. Click **Accept all**. This also starts the AI review, which runs while you do the next steps.
 
 **Say:** "It didn't have a real quote, so it left a gap instead of making one up. Everything here was only a suggestion until I accepted it."
 
-### 2:15 Shorten one part (45 seconds)
+### 1:55 Shorten one part (40 seconds)
 
 **Do:** Click a paragraph, then **Shorten**. When it's ready, compare the two versions and click **Accept**. Click **Undo** to bring the original back.
 
@@ -50,37 +50,41 @@ Click **Write my draft**.
 
 **If the suggestion fails a check:** **Accept** stays off, for example when a paragraph is cut to one sentence. Point out that the code check blocked it, then click **Reject** (or **Try another**, and accept or reject that one). **Send** stays off while a suggestion is open. After **Reject**, don't click **Undo**: the paragraph never changed, so it would undo **Accept all** instead.
 
-**If the AI is down:** click **Reject** first if a suggestion is still open, then skip this step and spend longer on the next one.
+**If the AI is down:** click **Reject** first if a suggestion is still open, then skip both this step and **Ask AI**, and spend longer on **Catch a problem**.
 
-### 3:00 Catch a problem (45 seconds)
+### 2:35 Ask AI for an edit (45 seconds)
 
-**Do:** In the same paragraph (or click any paragraph if you skipped the last step), type `We empower people to sleep well.` at the end. Point to the new flag, then click **Use this**. Click **Done**.
+**Do:** Click **Done** if a part is open, then click the **Ask AI** tab. Type `Make the second paragraph shorter` and click **Ask**. When the suggestion appears, read its reason and click **Accept**.
+
+**Say:** "She asks in her own words. Claude doesn't change the page. It calls a tool with the part, the new text and a reason, and the server checks that the part exists and the text fits. Then it becomes the same kind of suggestion as Shorten."
+
+**If Accept is off:** the suggestion failed a code check or is out of date. Click **Reject**. **Send** stays off while a suggestion is open, and the tab shows how many are, such as **Ask AI (1)**.
+
+**If it answers without a suggestion, or fails:** nothing is open, so move on. If it's slow, click **Stop**.
+
+### 3:20 Catch a problem (35 seconds)
+
+**Do:** Click any paragraph and type `We empower people to sleep well.` at the end. Point to the new flag, then click **Use this**. Click **Done**.
 
 **Say:** "This check is plain code. It's instant, it's free, and it gives the same answer every time."
 
-### 3:45 Show the AI review (30 seconds)
+### 3:55 Show the AI review (25 seconds)
 
-**Do:** In **Checks**, point to a card marked **AI** and read its reason. Click **Use this**, or **Keep mine** if it has no suggestion.
+**Do:** Click the **Checks** tab. Point to a card marked **AI** and read its reason. Click **Use this**, or **Keep mine** if it has no suggestion.
 
 **Say:** "Code can't judge whether a claim needs proof, so AI does. It answers in a fixed JSON format, and the server drops any finding whose words aren't on the page."
 
 **If there are no AI cards:** if the review is still running or failed, move on. **Send** doesn't wait for it. If it found nothing, say that an empty list is a valid answer.
 
-### 4:15 Send (20 seconds)
+### 4:20 Send (20 seconds)
 
 **Do:** Click **Send**. Point to the summary, including the facts that still need filling in.
 
 **Say:** "Send stays off until every suggestion is accepted or rejected. The summary shows what the AI did and what I did."
 
-### 4:35 Close (25 seconds)
+### 4:40 Close (20 seconds)
 
-**Say:** "Next is a chat that proposes edits. A person will still decide on every change."
-
-## Steps to add later
-
-- **Ask AI chat (SAM-85):** not built. Add its step after "Shorten one part".
-
-When it's built, update the close too, and trim other steps to stay at 5 minutes.
+**Say:** "The AI drafted, shortened, reviewed and answered, and a person decided on every change. Next I'd save pages, so an editor and Legal can pick up the same story."
 
 ## If something fails
 
@@ -88,7 +92,7 @@ The `/editor` tab has its own story. Whenever you switch to it, click **Accept a
 
 | Problem | What to do |
 |---|---|
-| The draft is slow or fails | Use `/editor`. Everything except **Rewrite with AI**, **Shorten** and the AI review works without the AI. If the review fails, **Checks** shows an error, and you can carry on. |
+| The draft is slow or fails | Use `/editor`. Everything except **Rewrite with AI**, **Shorten**, **Ask AI** and the AI review works without the AI. If the review fails, **Checks** shows an error, and you can carry on. |
 | "You've asked the AI for a lot in the last minute" | Use `/editor` until the wait is over. |
 | No network | Run the app locally and use `/editor`, or play the backup recording. |
 
@@ -100,4 +104,4 @@ These are the only job description points recorded in the project's Linear ticke
 |---|---|---|
 | Human in the loop | SAM-80 | **Accept**, **Reject**, **Accept all**, **Discard all** and **Undo** in the editor. The rules are in `storyReducer.ts`. |
 | Structured outputs | SAM-84 | The cards marked **AI** in **Checks**. The schema and validation are in `checkReview.ts`. |
-| Conversational flows and tool use | SAM-85 | Planned, so there's nothing to show yet. |
+| Conversational flows and tool use | SAM-85 | The **Ask AI** tab. The tool and its checks are in `checkEdits.ts`, and the history is built in `buildChatPrompt.ts`. |

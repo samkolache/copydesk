@@ -11,11 +11,11 @@ type RewriteSuggestionProps = {
     part: StoryPart;
     onAccept: () => void;
     onReject: () => void;
-    onTryAnother: () => void;
-    onStop: () => void;
+    onTryAnother?: () => void;
+    onStop?: () => void;
 };
 
-const labels = { rewrite: "Rewrite", shorten: "Shorter version" } as const;
+const labels = { rewrite: "Rewrite", shorten: "Shorter version", chat: "Suggested edit" } as const;
 
 function messageFor(rewrite: Rewrite, outOfDate: boolean, hasProblems: boolean) {
     if (rewrite.status === "error") return { variant: "error", text: rewrite.message } as const;
@@ -54,6 +54,7 @@ export default function RewriteSuggestion({
                         <p className={styles.text}>{rewrite.text}</p>
                     </CardInset>
                 )}
+                {rewrite.reason && <p className={styles.text}>{rewrite.reason}</p>}
                 {problems.length > 0 && (
                     <ul className={styles.problems}>
                         {problems.map((problem) => (
@@ -64,9 +65,11 @@ export default function RewriteSuggestion({
                 <CardActions className={styles.actions}>
                     <Button variant="main" disabled={!canAcceptRewrite(rewrite, part)} onClick={onAccept}>Accept</Button>
                     <Button variant="secondary" onClick={onReject}>Reject</Button>
-                    <Button variant="quiet" disabled={!writing && !part.text.trim()} onClick={writing ? onStop : onTryAnother}>
-                        {writing ? "Stop" : "Try another"}
-                    </Button>
+                    {onTryAnother && (
+                        <Button variant="quiet" disabled={!writing && !part.text.trim()} onClick={writing ? onStop : onTryAnother}>
+                            {writing ? "Stop" : "Try another"}
+                        </Button>
+                    )}
                 </CardActions>
             </CardBody>
         </Card>

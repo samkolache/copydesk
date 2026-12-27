@@ -7,10 +7,11 @@ import { Card, CardActions, CardBody, CardInset } from "@/components/card/Card";
 import SegmentedControl from "@/components/segmented-control/SegmentedControl";
 import TextArea from "@/components/text-field/TextArea";
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
+import AskAi from "../ask-ai/AskAi";
 import { partFields } from "../findFlags";
 import type { Flag, FlagType, StoryPart } from "../placeholderStory";
 import RewriteSuggestion from "../rewrite-suggestion/RewriteSuggestion";
-import type { PartField, Review, Rewrite, StorySummary } from "../storyReducer";
+import type { Exchange, PartField, Review, Rewrite, StorySummary } from "../storyReducer";
 import styles from "./ReviewSidebar.module.css";
 
 type FlagActions = {
@@ -28,6 +29,7 @@ type ReviewSidebarProps = FlagActions & {
     canSend: boolean;
     summary: StorySummary | null;
     flags: Flag[];
+    parts: StoryPart[];
     selectedPart: StoryPart | null;
     onEditPart: (partId: string, field: PartField, value: string) => void;
     onClosePart: () => void;
@@ -41,11 +43,14 @@ type ReviewSidebarProps = FlagActions & {
     review: Review;
     canReview: boolean;
     onReview: () => void;
-    rewrite: Rewrite | null;
+    rewrites: Rewrite[];
     onRewrite: (partId: string, task: RewriteTask) => void;
     onStopRewrite: () => void;
-    onAcceptRewrite: () => void;
-    onRejectRewrite: () => void;
+    onAcceptRewrite: (partId: string) => void;
+    onRejectRewrite: (partId: string) => void;
+    chat: Exchange[];
+    onAsk: (question: string) => void;
+    onStopAnswer: () => void;
 };
 
 const badgeFor: Record<FlagType, { type: "legal" | "brand" | "draft"; words: string }> = {
@@ -142,6 +147,8 @@ function ReviewRequest({ review, canReview, onReview }: Pick<ReviewSidebarProps,
     );
 }
 
+type SidebarTab = "checks" | "ask";
+
 type OverviewProps = Pick<
     ReviewSidebarProps,
     | "status"
@@ -158,8 +165,20 @@ type OverviewProps = Pick<
     | "review"
     | "canReview"
     | "onReview"
+    | "rewrites"
+    | "onAcceptRewrite"
+    | "onRejectRewrite"
+    | "chat"
+    | "onAsk"
+    | "onStopAnswer"
     | keyof FlagActions
->;
+> & {
+    parts: StoryPart[];
+    tab: SidebarTab;
+    onTabChange: (tab: SidebarTab) => void;
+    question: string;
+    onQuestionChange: (question: string) => void;
+};
 
 function Overview({
     status,
@@ -176,15 +195,26 @@ function Overview({
     review,
     canReview,
     onReview,
+    rewrites,
+    onAcceptRewrite,
+    onRejectRewrite,
+    chat,
+    onAsk,
+    onStopAnswer,
     onUseSuggestion,
     onKeepFlag,
     onShowPart,
+    parts,
+    tab,
+    onTabChange,
+    question,
+    onQuestionChange,
 }: OverviewProps) {
     const statusRef = useRef<HTMLHeadingElement>(null);
-    const [tab, setTab] = useState<"checks" | "ask">("checks");
+    const openEdits = rewrites.filter((rewrite) => rewrite.task === "chat").length;
     const tabs = [
         { value: "checks", label: `Checks (${flags.length})` },
-        { value: "ask", label: "Ask AI" },
+        { value: "ask", label: openEdits > 0 ? `Ask AI (${openEdits})` : "Ask AI" },
     ] as const;
 
     function handleAcceptAll() {
@@ -223,7 +253,7 @@ function Overview({
                 size="small"
                 options={tabs}
                 value={tab}
-                onChange={setTab}
+                onChange={onTabChange}
             />
             {tab === "checks" ? (
                 <>
@@ -237,7 +267,19 @@ function Overview({
                     />
                 </>
             ) : (
-                <p className={styles.quiet}>Ask AI about this draft. Coming soon.</p>
+                <AskAi
+                    chat={chat}
+                    parts={parts}
+                    rewrites={rewrites}
+                    canAsk={canReview}
+                    question={question}
+                    onQuestionChange={onQuestionChange}
+                    onAsk={onAsk}
+                    onStop={onStopAnswer}
+                    onAcceptEdit={onAcceptRewrite}
+                    onRejectEdit={onRejectRewrite}
+                    onShowPart={onShowPart}
+                />
             )}
             <footer className={styles.footer}>
                 <Button variant="quiet" disabled={!canUndo} onClick={onUndo}>Undo</Button>
@@ -342,7 +384,8 @@ function PartEditor({
         onRejectRewrite();
     }
 
-    const isWriting = (task: RewriteTask) => rewrite?.status === "writing" && rewrite.task === task;
+    const task = rewrite?.task;
+    const isWriting = (name: RewriteTask) => rewrite?.status === "writing" && task === name;
 
     return (
         <>
@@ -398,7 +441,7 @@ function PartEditor({
                     part={part}
                     onAccept={handleAcceptRewrite}
                     onReject={handleRejectRewrite}
-                    onTryAnother={() => onRewrite(rewrite.task)}
+                    onTryAnother={task === undefined || task === "chat" ? undefined : () => onRewrite(task)}
                     onStop={onStopRewrite}
                 />
             )}
@@ -426,19 +469,20 @@ function PartEditor({
 export default function ReviewSidebar({
     summary,
     onBackToEditing,
+    parts,
     selectedPart,
     flags,
     onEditPart,
     onClosePart,
     onAcceptPart,
     onRejectPart,
-    rewrite,
     onRewrite,
     onStopRewrite,
-    onAcceptRewrite,
-    onRejectRewrite,
     ...rest
 }: ReviewSidebarProps) {
+    const [tab, setTab] = useState<SidebarTab>("checks");
+    const [question, setQuestion] = useState("");
+
     return (
         <aside className={styles.sidebar} aria-label="Review">
             {summary ? (
@@ -457,14 +501,22 @@ export default function ReviewSidebar({
                     onUseSuggestion={rest.onUseSuggestion}
                     onKeepFlag={rest.onKeepFlag}
                     onShowPart={rest.onShowPart}
-                    rewrite={rewrite?.partId === selectedPart.id ? rewrite : null}
+                    rewrite={rest.rewrites.find((rewrite) => rewrite.partId === selectedPart.id) ?? null}
                     onRewrite={(task) => onRewrite(selectedPart.id, task)}
                     onStopRewrite={onStopRewrite}
-                    onAcceptRewrite={onAcceptRewrite}
-                    onRejectRewrite={onRejectRewrite}
+                    onAcceptRewrite={() => rest.onAcceptRewrite(selectedPart.id)}
+                    onRejectRewrite={() => rest.onRejectRewrite(selectedPart.id)}
                 />
             ) : (
-                <Overview flags={flags} {...rest} />
+                <Overview
+                    flags={flags}
+                    parts={parts}
+                    tab={tab}
+                    onTabChange={setTab}
+                    question={question}
+                    onQuestionChange={setQuestion}
+                    {...rest}
+                />
             )}
         </aside>
     );

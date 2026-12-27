@@ -1,5 +1,6 @@
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import type { DraftKind } from "@/lib/draft/buildPrompt";
+import type { SuggestedEdit } from "@/lib/draft/checkEdits";
 import type { Finding } from "@/lib/draft/checkReview";
 import { checkSuggestion } from "./checkSuggestion";
 import { findFlags, partFields, placeholderPattern } from "./findFlags";
@@ -11,16 +12,29 @@ export type PartField = (typeof partFields)[number];
 
 export type Rewrite = {
     partId: string;
-    task: RewriteTask;
+    task: RewriteTask | "chat";
     kind: DraftKind;
     source: StoryPart;
     text: string;
+    editId?: string;
+    reason?: string;
 } & ({ status: "writing" | "done" | "stopped" } | { status: "error"; message: string });
 
 export type Review =
     | { status: "idle" | "running" }
     | { status: "done"; found: number }
     | { status: "error"; message: string };
+
+export type ChatEdit = SuggestedEdit & { id: string; partName: string; accepted: boolean };
+
+export type Exchange = {
+    question: string;
+    kind: DraftKind;
+    sources: StoryPart[];
+    reply: string;
+    edits: ChatEdit[];
+    skipped: string[];
+} & ({ status: "answering" | "done" | "stopped" } | { status: "error"; message: string });
 
 type Step = { accepted: number; editedPartId?: string };
 
@@ -32,8 +46,9 @@ export type StoryState = {
     past: StoryPart[][];
     steps: Step[];
     typingIn: string | null;
-    rewrite: Rewrite | null;
+    rewrites: Rewrite[];
     review: Review;
+    chat: Exchange[];
     sent: boolean;
 };
 
@@ -55,8 +70,13 @@ export type StoryAction =
     | { type: "rewriteDone" }
     | { type: "rewriteStop" }
     | { type: "rewriteError"; message: string }
-    | { type: "rewriteAccept" }
-    | { type: "rewriteReject" }
+    | { type: "rewriteAccept"; partId: string }
+    | { type: "rewriteReject"; partId: string }
+    | { type: "chatAsk"; question: string; kind: DraftKind }
+    | { type: "chatText"; text: string }
+    | { type: "chatDone"; edits: SuggestedEdit[]; skipped: string[] }
+    | { type: "chatStop" }
+    | { type: "chatError"; message: string }
     | { type: "reviewStart" }
     | { type: "reviewDone"; findings: Finding[] }
     | { type: "reviewError"; message: string }
@@ -71,8 +91,9 @@ export const emptyStory: StoryState = {
     past: [],
     steps: [],
     typingIn: null,
-    rewrite: null,
+    rewrites: [],
     review: { status: "idle" },
+    chat: [],
     sent: false,
 };
 
@@ -85,7 +106,7 @@ function withParts(state: StoryState, parts: StoryPart[]): StoryState {
         ...state,
         parts,
         keptFlagIds: state.keptFlagIds.filter((id) => found.has(id)),
-        rewrite: parts.some((part) => part.id === state.rewrite?.partId) ? state.rewrite : null,
+        rewrites: state.rewrites.filter((rewrite) => parts.some((part) => part.id === rewrite.partId)),
         review: state.review.status === "done" ? { status: "idle" } : state.review,
     };
 }
@@ -121,6 +142,67 @@ function withHeadlineAndSubhead(parts: StoryPart[]): StoryPart[] {
     const headline = parts.find((part) => part.kind === "headline") ?? blankHeadline;
     const subhead = parts.find((part) => part.kind === "subhead") ?? blankSubhead;
     return [headline, subhead, ...parts.filter((part) => part !== headline && part !== subhead)];
+}
+
+function updateWriting(state: StoryState, update: (rewrite: Rewrite) => Rewrite): StoryState {
+    if (!state.rewrites.some((rewrite) => rewrite.status === "writing")) return state;
+    return {
+        ...state,
+        rewrites: state.rewrites.map((rewrite) => (rewrite.status === "writing" ? update(rewrite) : rewrite)),
+    };
+}
+
+function withoutRewrite(rewrites: Rewrite[], partId: string) {
+    return rewrites.filter((rewrite) => rewrite.partId !== partId);
+}
+
+function updateAnswer(state: StoryState, update: (exchange: Exchange) => Exchange): StoryState {
+    const last = state.chat.at(-1);
+    if (last?.status !== "answering") return state;
+    return { ...state, chat: [...state.chat.slice(0, -1), update(last)] };
+}
+
+function stopAnswer(state: StoryState): StoryState {
+    return updateAnswer(state, (exchange) => ({ ...exchange, status: "stopped" }));
+}
+
+function addEdits(state: StoryState, edits: SuggestedEdit[], skipped: string[]): StoryState {
+    const last = state.chat.at(-1);
+    if (last?.status !== "answering") return state;
+
+    let rewrites = state.rewrites;
+    const added: ChatEdit[] = [];
+    const notes = [...skipped];
+
+    for (const edit of edits) {
+        const { partId, newText, reason } = edit;
+        const source = last.sources.find((part) => part.id === partId);
+        const open = rewrites.find((rewrite) => rewrite.partId === partId);
+
+        if (!source || !state.parts.some((part) => part.id === partId)) {
+            notes.push("The AI suggested an edit to a part that isn’t in your story any more, so it was left out.");
+            continue;
+        }
+        if (open?.status === "writing") {
+            notes.push(`A suggestion for “${source.name}” is already being written, so this one was left out.`);
+            continue;
+        }
+        if (open?.status === "done") {
+            notes.push(`This replaced the suggestion that was open for “${source.name}”.`);
+        }
+
+        const editId = `${state.chat.length}-${added.length}`;
+        added.push({ ...edit, id: editId, partName: source.name, accepted: false });
+        rewrites = [
+            ...withoutRewrite(rewrites, partId),
+            { partId, task: "chat", kind: last.kind, source, text: newText, editId, reason, status: "done" },
+        ];
+    }
+
+    return {
+        ...updateAnswer(state, (exchange) => ({ ...exchange, edits: added, skipped: notes, status: "done" })),
+        rewrites,
+    };
 }
 
 export function storyReducer(state: StoryState, action: StoryAction): StoryState {
@@ -212,29 +294,52 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
             const source = state.parts.find((part) => part.id === action.partId);
             if (!source) return state;
             const { partId, task, kind } = action;
-            return { ...state, rewrite: { partId, task, kind, source, text: "", status: "writing" } };
+            const fromChat = withoutRewrite(state.rewrites, partId).filter((rewrite) => rewrite.task === "chat");
+            return { ...state, rewrites: [...fromChat, { partId, task, kind, source, text: "", status: "writing" }] };
         }
         case "rewriteText":
-            if (state.rewrite?.status !== "writing") return state;
-            return { ...state, rewrite: { ...state.rewrite, text: state.rewrite.text + action.text } };
+            return updateWriting(state, (rewrite) => ({ ...rewrite, text: rewrite.text + action.text }));
         case "rewriteDone":
-            if (state.rewrite?.status !== "writing") return state;
-            return { ...state, rewrite: { ...state.rewrite, text: state.rewrite.text.trim(), status: "done" } };
+            return updateWriting(state, (rewrite) => ({ ...rewrite, text: rewrite.text.trim(), status: "done" }));
         case "rewriteStop":
-            if (state.rewrite?.status !== "writing") return state;
-            return { ...state, rewrite: { ...state.rewrite, status: "stopped" } };
+            return updateWriting(state, (rewrite) => ({ ...rewrite, status: "stopped" }));
         case "rewriteError":
-            if (state.rewrite?.status !== "writing") return state;
-            return { ...state, rewrite: { ...state.rewrite, status: "error", message: action.message } };
+            return updateWriting(state, (rewrite) => ({ ...rewrite, status: "error", message: action.message }));
         case "rewriteAccept": {
-            const { rewrite } = state;
-            const target = state.parts.find((part) => part.id === rewrite?.partId);
+            const rewrite = state.rewrites.find(({ partId }) => partId === action.partId);
+            const target = state.parts.find((part) => part.id === action.partId);
             if (!rewrite || !target || !canAcceptRewrite(rewrite, target)) return state;
             const parts = state.parts.map((part) => (part === target ? { ...accept(part), text: rewrite.text } : part));
-            return { ...change(state, parts, { accepted: 1 }), rewrite: null };
+            return {
+                ...change(state, parts, { accepted: 1 }),
+                rewrites: withoutRewrite(state.rewrites, action.partId),
+                chat: state.chat.map((exchange) => ({
+                    ...exchange,
+                    edits: exchange.edits.map((edit) => (edit.id === rewrite.editId ? { ...edit, accepted: true } : edit)),
+                })),
+            };
         }
         case "rewriteReject":
-            return { ...state, rewrite: null };
+            return { ...state, rewrites: withoutRewrite(state.rewrites, action.partId) };
+        case "chatAsk": {
+            const { question, kind } = action;
+            const { chat } = stopAnswer(state);
+            return {
+                ...state,
+                chat: [
+                    ...chat,
+                    { question, kind, sources: state.parts, reply: "", edits: [], skipped: [], status: "answering" },
+                ],
+            };
+        }
+        case "chatText":
+            return updateAnswer(state, (exchange) => ({ ...exchange, reply: exchange.reply + action.text }));
+        case "chatDone":
+            return addEdits(state, action.edits, action.skipped);
+        case "chatStop":
+            return stopAnswer(state);
+        case "chatError":
+            return updateAnswer(state, (exchange) => ({ ...exchange, status: "error", message: action.message }));
         case "reviewStart":
             return { ...state, review: { status: "running" } };
         case "reviewDone": {
@@ -247,7 +352,7 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
             return { ...state, review: { status: "error", message: action.message } };
         case "send":
             if (!canSend(state)) return state;
-            return { ...state, sent: true, selectedPartId: null, typingIn: null };
+            return { ...stopAnswer(state), sent: true, selectedPartId: null, typingIn: null };
         case "backToEditing":
             return { ...state, sent: false };
     }
@@ -281,9 +386,9 @@ export function openFlags({
     return findFlags(parts, draftFlags).filter((flag) => !keptFlagIds.includes(flag.id));
 }
 
-export function canSend({ parts, rewrite }: StoryState) {
+export function canSend({ parts, rewrites }: StoryState) {
     const hasHeadline = parts.some((part) => part.kind === "headline" && part.text.trim());
-    const rewriteIsOpen = rewrite?.status === "writing" || rewrite?.status === "done";
+    const rewriteIsOpen = rewrites.some(({ status }) => status === "writing" || status === "done");
     return hasHeadline && !hasSuggestions(parts) && !rewriteIsOpen;
 }
 

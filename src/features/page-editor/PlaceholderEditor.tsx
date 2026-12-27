@@ -4,6 +4,7 @@ import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { placeholderStory } from "./placeholderStory";
 import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize } from "./storyReducer";
+import { useChat } from "./useChat";
 import { useReview } from "./useReview";
 import { useRewrite } from "./useRewrite";
 
@@ -16,6 +17,7 @@ export default function PlaceholderEditor() {
     );
     const { askForRewrite, stopRewrite } = useRewrite(story, dispatch, "newsroom");
     const { askForReview } = useReview(story, dispatch, "newsroom");
+    const { ask, stopAnswer } = useChat(story, dispatch, "newsroom");
     const messages = hasSuggestions(story.parts) ? aiDraft : yourDraft;
 
     function handleAcceptAll() {
@@ -51,11 +53,14 @@ export default function PlaceholderEditor() {
             onBackToEditing={() => dispatch({ type: "backToEditing" })}
             review={story.review}
             onReview={askForReview}
-            rewrite={story.rewrite}
+            rewrites={story.rewrites}
             onRewrite={askForRewrite}
             onStopRewrite={stopRewrite}
-            onAcceptRewrite={() => dispatch({ type: "rewriteAccept" })}
-            onRejectRewrite={() => dispatch({ type: "rewriteReject" })}
+            onAcceptRewrite={(partId) => dispatch({ type: "rewriteAccept", partId })}
+            onRejectRewrite={(partId) => dispatch({ type: "rewriteReject", partId })}
+            chat={story.chat}
+            onAsk={ask}
+            onStopAnswer={stopAnswer}
         />
     );
 }

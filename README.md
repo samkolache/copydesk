@@ -31,13 +31,13 @@ You need Node 20.9 or later and an API key for the Claude API.
 | Page | What it does |
 |---|---|
 | [localhost:3000](http://localhost:3000) | Start screen. Fill in a brief and AI writes a draft. |
-| [localhost:3000/editor](http://localhost:3000/editor) | The editor with a sample story. It calls the AI only if you click **Accept all**, **Review with AI**, **Rewrite with AI** or **Shorten**. |
+| [localhost:3000/editor](http://localhost:3000/editor) | The editor with a sample story. It calls the AI only if you click **Accept all**, **Review with AI**, **Rewrite with AI** or **Shorten**, or use the **Ask AI** tab. |
 
 ## Folder layout
 
 | Folder | What's in it |
 |---|---|
-| `src/app` | Pages, and the three AI routes: `api/draft`, `api/rewrite` and `api/review` |
+| `src/app` | Pages, and the four AI routes: `api/draft`, `api/rewrite`, `api/review` and `api/chat` |
 | `src/features` | The screens: `start` (brief form) and `page-editor` (story card, sidebar and the story reducer) |
 | `src/components` | Shared UI, such as Button, Card, Badge and Banner. They know nothing about stories. |
 | `src/hooks` | `useDraftStream`, which asks for a draft and reads it as it arrives |
@@ -47,8 +47,6 @@ You need Node 20.9 or later and an API key for the Claude API.
 
 ## Architecture
 
-Solid lines work today. Dotted lines are planned.
-
 ```mermaid
 flowchart TB
     subgraph browser["Browser"]
@@ -57,7 +55,7 @@ flowchart TB
         checks["Code checks"]
         story["Story reducer<br/>suggestions, edits, undo"]
         person["Person<br/>accepts or rejects"]
-        chat["Ask AI chat<br/>(planned)"]
+        chat["Ask AI chat"]
     end
 
     subgraph server["Next.js routes (server only)"]
@@ -66,7 +64,7 @@ flowchart TB
         skills["Skill files<br/>writing-info"]
         relay["Stream relay"]
         validate["Review validation"]
-        tools["Tool use<br/>(planned)"]
+        tools["Tool call validation"]
     end
 
     claude["Claude API"]
@@ -74,6 +72,7 @@ flowchart TB
     form -->|"POST /api/draft"| limit
     story -->|"POST /api/rewrite"| limit
     story -->|"POST /api/review"| limit
+    chat -->|"POST /api/chat"| limit
     limit --> prompt
     skills --> prompt
     prompt -->|"cached system prompt and messages"| claude
@@ -85,9 +84,9 @@ flowchart TB
     story <-->|"text in, flags out"| checks
     story <--> person
 
-    chat -.-> tools
-    tools -.-> claude
-    tools -.->|"proposed edits"| story
+    reader -->|"reply text"| chat
+    claude -->|"suggest_edit calls"| tools
+    tools -->|"checked edits, as suggestions"| story
 ```
 
 ## How the AI part works
@@ -121,20 +120,27 @@ If Claude doesn't have a fact, such as a price or a name, it leaves a labelled p
 
 A review never changes the story, and it doesn't block **Send**.
 
+### Ask AI chat and tool use
+
+The **Ask AI** tab sends the question, the current story and the conversation so far to `/api/chat`. The API keeps no memory between requests, so the history goes along each time.
+
+- **Tool use:** Claude has one tool, `suggest_edit(partId, newText, reason)`. It calls the tool to change the story, and answers a question in plain text.
+- **Validation:** the reply streams as text. When it ends, `checkEdits` checks each tool call on the server. The part must exist, the text must fit that part's limit, and each part gets one edit. Anything else is left out, with a message in the chat.
+- **Same suggestions:** each edit becomes a suggestion through the same code as **Rewrite with AI**, so **Accept**, **Reject**, **Undo**, the code checks and the out-of-date check all work the same way. **Send** stays off while one is open.
+- **History:** the browser keeps the conversation in the story reducer. The next request also tells Claude whether each edit was accepted.
+
+The chat can only change the text of a part that's already there. It can't add, move or delete parts.
+
 ### Checks
 
-The checks are plain code, so they don't cost an AI call. `findFlags` runs again on every edit and finds banned words and unfilled placeholders. `checkSuggestion` checks each rewrite for things like extra formatting, banned words and paragraph length.
+The checks are plain code, so they don't cost an AI call. `findFlags` runs again on every edit and finds banned words and unfilled placeholders. `checkSuggestion` checks each rewrite and chat edit for things like extra formatting, banned words and paragraph length.
 
 ### Keeping it safe and cheap
 
-- **Rate limits:** each visitor can ask for 5 drafts, 10 rewrites and 5 reviews a minute. The count is kept in memory, so each server instance has its own.
-- **Size limit:** a review request can be at most 50,000 characters.
+- **Rate limits:** each visitor can ask for 5 drafts, 10 rewrites, 5 reviews and 10 chat questions a minute. The count is kept in memory, so each server instance has its own.
+- **Size limits:** a review request can be at most 50,000 characters. In the chat, a question can be at most 1,000 characters and the story 50,000. The browser sends the latest 20 exchanges, up to 40,000 characters, and the server turns away anything bigger.
 - **Prompt caching:** the system prompt is marked for caching, because the skill files are long and rarely change.
-- **Logs:** the server logs token counts, stop reasons and error types. It never logs the copy, the brief or the key.
-
-### Planned: Ask AI chat (SAM-85)
-
-Not built yet. The **Ask AI** tab only says "Coming soon".
+- **Logs:** the server logs token counts, stop reasons and error types. It never logs the copy, the brief, the chat or the key.
 
 ## Decisions
 
@@ -169,8 +175,7 @@ Tests sit next to the code they cover. The most important ones are for the reduc
 
 ## Not built yet
 
-- The Ask AI chat
-- Saving pages. A refresh loses your work, and the pages on the start screen are samples.
+- Saving pages. A refresh loses your work and the chat, and the pages on the start screen are samples.
 - Adding, moving and deleting parts
 - Starting from a blank page with **I'll write it**
 - Separate editor and legal approval steps. **Send** shows the final story, but doesn't send it to anyone.
