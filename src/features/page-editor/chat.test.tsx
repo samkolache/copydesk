@@ -31,6 +31,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const sidebar = () => within(screen.getByRole("complementary", { name: "Review" }));
 const button = (name: string) => sidebar().getByRole("button", { name });
+const questionField = () => sidebar().getByLabelText("Ask AI", { selector: "input[type=text]" });
 const article = () => screen.getByRole("article");
 const chatCalls = () => fetchMock.mock.calls.filter(([url]) => url === "/api/chat");
 const bodyOf = (index: number) => JSON.parse(chatCalls()[index][1]?.body as string);
@@ -55,7 +56,7 @@ const suggest: ChatEvent = {
 const answer: ChatEvent = { type: "done", stopReason: "end_turn", edits: [], skipped: [] };
 
 async function ask(question: string) {
-    fireEvent.change(sidebar().getByLabelText("Ask AI", { selector: "input[type=text]" }), { target: { value: question } });
+    fireEvent.change(questionField(), { target: { value: question } });
     await press("Ask");
 }
 
@@ -129,7 +130,7 @@ it("stops, keeps what was written and what's typed, and can ask again", async ()
     await open();
     await ask("Shorter");
     await send(text("Here’s"));
-    const field = sidebar().getByLabelText("Ask AI", { selector: "input[type=text]" });
+    const field = questionField();
     fireEvent.change(field, { target: { value: "Next" } });
     fireEvent.submit(field);
     expect(chatCalls()).toHaveLength(1);
@@ -160,4 +161,57 @@ it("shows errors in a Banner", async () => {
     await ask("Shorter");
     await send(text("Here"), { ...answer, stopReason: "max_tokens" } as ChatEvent);
     expect(sidebar().getAllByRole("alert")[1]).toHaveTextContent("cut off");
+});
+
+function expectFocusKept(name: string) {
+    expect(button(name)).toHaveFocus();
+    expect(button(name)).not.toHaveAttribute("disabled");
+}
+
+it("keeps focus on a chip, which does nothing while the AI answers", async () => {
+    await open();
+    button("Add a quote").focus();
+    await press("Add a quote");
+    expectFocusKept("Add a quote");
+    expect(button("Add a quote")).toHaveAttribute("aria-disabled", "true");
+    await press("Add a quote");
+    expect(chatCalls()).toHaveLength(1);
+
+    await send(text("Done."), answer);
+    expectFocusKept("Add a quote");
+    expect(button("Add a quote")).toHaveAttribute("aria-disabled", "false");
+});
+
+it("keeps focus on Ask while it turns into Stop and back", async () => {
+    await open();
+    fireEvent.change(questionField(), { target: { value: "Shorter" } });
+    button("Ask").focus();
+    await press("Ask");
+    expectFocusKept("Stop");
+
+    await send(text("Done."), answer);
+    expectFocusKept("Ask");
+    expect(button("Ask")).toHaveAttribute("aria-disabled", "true");
+    await press("Ask");
+    expect(chatCalls()).toHaveLength(1);
+});
+
+it("keeps focus on the button after Stop with an empty field", async () => {
+    await open();
+    await ask("Shorter");
+    button("Stop").focus();
+    await press("Stop");
+    expect(questionField()).toHaveValue("");
+    expectFocusKept("Ask");
+    expect(button("Ask")).toHaveAttribute("aria-disabled", "true");
+});
+
+it("leaves focus alone if the writer moved it while the AI answers", async () => {
+    await open();
+    fireEvent.change(questionField(), { target: { value: "Shorter" } });
+    button("Ask").focus();
+    await press("Ask");
+    questionField().focus();
+    await send(text("Done."), answer);
+    expect(questionField()).toHaveFocus();
 });

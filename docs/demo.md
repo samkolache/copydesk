@@ -50,7 +50,7 @@ Click **Write my draft**.
 
 **If the suggestion fails a check:** **Accept** stays off, for example when a paragraph is cut to one sentence. Point out that the code check blocked it, then click **Reject** (or **Try another**, and accept or reject that one). **Send** stays off while a suggestion is open. After **Reject**, don't click **Undo**: the paragraph never changed, so it would undo **Accept all** instead.
 
-**If the AI is down:** click **Reject** first if a suggestion is still open, then skip this step and spend longer on the next one.
+**If the AI is down:** click **Reject** first if a suggestion is still open, then skip both this step and **Ask AI**, and spend longer on **Catch a problem**.
 
 ### 2:35 Ask AI for an edit (45 seconds)
 

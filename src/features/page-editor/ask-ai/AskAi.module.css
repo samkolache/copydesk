@@ -79,6 +79,22 @@
     align-self: flex-start;
 }
 
+.chip[aria-disabled="true"],
+.ask[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.chips .chip[aria-disabled="true"]:is(:hover, :active) {
+    background-color: var(--color-fill);
+}
+
+.form .ask[aria-disabled="true"]:is(:hover, :active) {
+    background-color: transparent;
+    border-color: var(--color-action-text);
+    color: var(--color-action-text);
+}
+
 .hidden {
     position: absolute;
     width: 1px;

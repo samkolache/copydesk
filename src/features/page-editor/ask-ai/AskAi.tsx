@@ -132,6 +132,12 @@ export default function AskAi({
     const isAnswering = last?.status === "answering";
     const isReady = canAsk && question.trim() !== "" && question.length <= maxQuestionLength;
 
+    const canUseChips = canAsk && !isAnswering;
+
+    function handleChip(chip: string) {
+        if (canUseChips) onAsk(chip);
+    }
+
     function handleSubmit(event: FormEvent) {
         event.preventDefault();
         if (isAnswering || !isReady) return;
@@ -167,8 +173,8 @@ export default function AskAi({
                         key={chip}
                         variant="quiet"
                         className={styles.chip}
-                        disabled={!canAsk || isAnswering}
-                        onClick={() => onAsk(chip)}
+                        aria-disabled={!canUseChips}
+                        onClick={() => handleChip(chip)}
                     >
                         {chip}
                     </Button>
@@ -189,7 +195,7 @@ export default function AskAi({
                 <Button
                     type={isAnswering ? "button" : "submit"}
                     className={styles.ask}
-                    disabled={!isAnswering && !isReady}
+                    aria-disabled={!isAnswering && !isReady}
                     onClick={isAnswering ? handleStop : undefined}
                 >
                     {isAnswering ? "Stop" : "Ask"}
