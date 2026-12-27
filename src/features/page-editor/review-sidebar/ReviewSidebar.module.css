@@ -109,6 +109,15 @@
     border-top: 1px solid var(--color-divider);
 }
 
+.move[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.footer .move[aria-disabled="true"]:is(:hover, :active) {
+    background-color: transparent;
+}
+
 @media (max-width: 900px) {
     .sidebar {
         position: static;

@@ -7,6 +7,7 @@ function join(texts: (string | undefined)[]) {
 }
 
 function wholePart(part: StoryPart) {
+    if (part.kind === "image") return part.text.trim() && `Image caption: ${part.text}`;
     return join([part.heading, part.dateline, part.text, part.attribution && `Said by: ${part.attribution}`]);
 }
 

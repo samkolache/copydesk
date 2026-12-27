@@ -5,10 +5,14 @@ import type { Finding } from "@/lib/draft/checkReview";
 import { checkSuggestion } from "./checkSuggestion";
 import { findFlags, partFields, placeholderPattern } from "./findFlags";
 import { mergeFindings } from "./mergeFindings";
-import type { Flag, StoryPart } from "./placeholderStory";
+import type { Flag, PartKind, StoryPart } from "./placeholderStory";
 import { wholeWords } from "@/lib/draft/wholeWords";
 
 export type PartField = (typeof partFields)[number];
+
+export type AddedKind = Extract<PartKind, "paragraph" | "quote" | "image">;
+
+export type MoveDirection = "up" | "down";
 
 export type Rewrite = {
     partId: string;
@@ -49,6 +53,7 @@ export type StoryState = {
     rewrites: Rewrite[];
     review: Review;
     chat: Exchange[];
+    addedCount: number;
     sent: boolean;
 };
 
@@ -64,6 +69,9 @@ export type StoryAction =
     | { type: "keep"; flagId: string }
     | { type: "acceptAll" }
     | { type: "discardAll" }
+    | { type: "add"; kind: AddedKind }
+    | { type: "move"; partId: string; direction: MoveDirection }
+    | { type: "delete"; partId: string }
     | { type: "undo" }
     | { type: "rewriteStart"; partId: string; task: RewriteTask; kind: DraftKind }
     | { type: "rewriteText"; text: string }
@@ -94,19 +102,49 @@ export const emptyStory: StoryState = {
     rewrites: [],
     review: { status: "idle" },
     chat: [],
+    addedCount: 0,
     sent: false,
 };
 
 const blankHeadline: StoryPart = { id: "headline", kind: "headline", name: "Headline", text: "" };
 const blankSubhead: StoryPart = { id: "subhead", kind: "subhead", name: "Subhead", text: "" };
 
+const newParts: Record<AddedKind, Omit<StoryPart, "id">> = {
+    paragraph: { kind: "paragraph", name: "Paragraph", text: "" },
+    quote: { kind: "quote", name: "Quote", text: "", attribution: "" },
+    image: { kind: "image", name: "Image", text: "" },
+};
+
+const topKinds: PartKind[] = ["headline", "subhead", "opening"];
+const endKinds: PartKind[] = ["about", "contact"];
+
+function placeForNewPart(parts: StoryPart[], selectedPartId: string | null) {
+    const selectedIndex = parts.findIndex((part) => part.id === selectedPartId);
+    const selected = parts[selectedIndex];
+
+    if (selected && topKinds.includes(selected.kind)) {
+        return parts.findLastIndex((part) => topKinds.includes(part.kind)) + 1;
+    }
+    if (selected && !endKinds.includes(selected.kind)) return selectedIndex + 1;
+
+    const about = parts.findLastIndex((part) => part.kind === "about");
+    const end = about === -1 ? parts.findIndex((part) => part.kind === "contact") : about;
+    return end === -1 ? parts.length : end;
+}
+
 function withParts(state: StoryState, parts: StoryPart[]): StoryState {
+    const partIds = new Set(parts.map((part) => part.id));
     const found = new Set(findFlags(parts, state.draftFlags).map((flag) => flag.id));
+    const gone = new Set(
+        findFlags(state.parts, state.draftFlags)
+            .filter((flag) => partIds.has(flag.partId) && !found.has(flag.id))
+            .map((flag) => flag.id),
+    );
     return {
         ...state,
         parts,
-        keptFlagIds: state.keptFlagIds.filter((id) => found.has(id)),
-        rewrites: state.rewrites.filter((rewrite) => parts.some((part) => part.id === rewrite.partId)),
+        keptFlagIds: state.keptFlagIds.filter((id) => !gone.has(id)),
+        rewrites: state.rewrites.filter((rewrite) => partIds.has(rewrite.partId)),
         review: state.review.status === "done" ? { status: "idle" } : state.review,
     };
 }
@@ -278,6 +316,26 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
                 ),
                 selectedPartId: null,
             };
+        case "add": {
+            const addedCount = state.addedCount + 1;
+            const part: StoryPart = { id: `added-${addedCount}`, ...newParts[action.kind] };
+            const parts = state.parts.toSpliced(placeForNewPart(state.parts, state.selectedPartId), 0, part);
+            return { ...change(state, parts), addedCount, selectedPartId: part.id };
+        }
+        case "move": {
+            if (!canMove(state.parts, action.partId, action.direction)) return state;
+            const index = state.parts.findIndex((part) => part.id === action.partId);
+            const target = action.direction === "up" ? index - 1 : index + 1;
+            return change(state, state.parts.toSpliced(index, 1).toSpliced(target, 0, state.parts[index]));
+        }
+        case "delete": {
+            if (!state.parts.some((part) => part.id === action.partId && isMovable(part))) return state;
+            const parts = state.parts.filter((part) => part.id !== action.partId);
+            return {
+                ...change(state, parts.length > 0 ? parts : withHeadlineAndSubhead(parts)),
+                selectedPartId: action.partId === state.selectedPartId ? null : state.selectedPartId,
+            };
+        }
         case "undo": {
             const parts = state.past.at(-1);
             if (!parts) return state;
@@ -356,6 +414,17 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
         case "backToEditing":
             return { ...state, sent: false };
     }
+}
+
+export function isMovable({ kind }: StoryPart) {
+    return kind in newParts;
+}
+
+export function canMove(parts: StoryPart[], partId: string, direction: MoveDirection) {
+    const index = parts.findIndex((part) => part.id === partId);
+    const neighbour = parts[direction === "up" ? index - 1 : index + 1];
+    if (index === -1 || !neighbour || !isMovable(parts[index])) return false;
+    return !topKinds.includes(neighbour.kind) && !endKinds.includes(neighbour.kind);
 }
 
 export function isOutOfDate(rewrite: Rewrite, part: StoryPart) {

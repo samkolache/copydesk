@@ -9,6 +9,7 @@ export const partLabels = {
     opening: "opening paragraph",
     paragraph: "paragraph",
     quote: "quote",
+    image: "image caption",
     section: "section text",
     about: "about the company",
     contact: "press contact",

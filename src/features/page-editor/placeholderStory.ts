@@ -4,6 +4,7 @@ export type PartKind =
     | "opening"
     | "paragraph"
     | "quote"
+    | "image"
     | "section"
     | "about"
     | "contact";

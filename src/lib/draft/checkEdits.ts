@@ -14,6 +14,7 @@ export const partLimits: Record<RewritePartType, number> = {
     opening: 1000,
     paragraph: 1000,
     quote: 600,
+    image: 300,
     section: 1500,
     about: 1000,
     contact: 500,
