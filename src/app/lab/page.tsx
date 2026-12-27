@@ -1,10 +1,19 @@
+import { Suspense } from "react";
 import LabDraft from "./LabDraft";
 
 type LabPageProps = {
     searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default async function LabPage({ searchParams }: LabPageProps) {
+export default function LabPage({ searchParams }: LabPageProps) {
+    return (
+        <Suspense>
+            <Lab searchParams={searchParams} />
+        </Suspense>
+    );
+}
+
+async function Lab({ searchParams }: LabPageProps) {
     const params = await searchParams;
     const kind = params.kind === "newsroom" || params.kind === "story" ? params.kind : null;
     const product = typeof params.product === "string" ? params.product : "";
