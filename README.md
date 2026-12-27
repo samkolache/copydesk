@@ -1,36 +1,167 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Copydesk
 
-## Getting Started
+Copydesk is an AI copy tool for marketing writers: AI drafts a page from a short brief, and Copydesk flags brand and legal problems while the writer edits. Nothing the AI writes is kept until a person accepts it, so copy reaches editors and lawyers with fewer avoidable problems.
 
-First, run the development server:
+![The Copydesk editor. A press release for made-up earbuds is on the left, with risky claims underlined. The sidebar on the right has Accept all, Discard all and a list of checks.](docs/editor.png)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Run it
+
+You need Node 20.9 or later and an API key for the Claude API.
+
+1. Install the packages:
+
+   ```bash
+   npm install
+   ```
+
+2. Create a file called `.env.local` in the project root with one variable:
+
+   ```bash
+   ANTHROPIC_API_KEY=your-key-here
+   ```
+
+   Only the server reads the key. Git ignores this file, so the key stays out of the repo.
+
+3. Start the app:
+
+   ```bash
+   npm run dev
+   ```
+
+| Page | What it does |
+|---|---|
+| [localhost:3000](http://localhost:3000) | Start screen. Fill in a brief and AI writes a draft. |
+| [localhost:3000/editor](http://localhost:3000/editor) | The editor with a sample story. It calls the AI only if you click **Rewrite with AI** or **Shorten**. |
+
+## Folder layout
+
+| Folder | What's in it |
+|---|---|
+| `src/app` | Pages, and the two AI routes: `api/draft` and `api/rewrite` |
+| `src/features` | The screens: `start` (brief form) and `page-editor` (story card, sidebar and the story reducer) |
+| `src/components` | Shared UI, such as Button, Card, Badge and Banner. They know nothing about stories. |
+| `src/hooks` | `useDraftStream`, which asks for a draft and reads it as it arrives |
+| `src/lib/draft` | The AI logic without any UI: building prompts, reading the stream, parsing, checks, rate limits and logs |
+| `src/styles` | Design tokens for colour, type and spacing |
+| `writing-info` | The skill files: Markdown writing rules that become the system prompt |
+
+## Architecture
+
+Solid lines work today. Dotted lines are planned.
+
+```mermaid
+flowchart TB
+    subgraph browser["Browser"]
+        form["Brief form"]
+        reader["Stream reader and parser"]
+        checks["Code checks"]
+        story["Story reducer<br/>suggestions, edits, undo"]
+        person["Person<br/>accepts or rejects"]
+        chat["Ask AI chat<br/>(planned)"]
+    end
+
+    subgraph server["Next.js routes (server only)"]
+        limit["Rate limit and input checks"]
+        prompt["Prompt builder"]
+        skills["Skill files<br/>writing-info"]
+        relay["Stream relay"]
+        tools["Tool use<br/>(planned)"]
+    end
+
+    claude["Claude API"]
+
+    form -->|"POST /api/draft"| limit
+    story -->|"POST /api/rewrite"| limit
+    limit --> prompt
+    skills --> prompt
+    prompt -->|"cached system prompt and messages"| claude
+    claude -->|"text, as it is written"| relay
+    relay -->|"one JSON event per line"| reader
+    reader -->|"suggestions"| story
+    story <-->|"text in, flags out"| checks
+    story <--> person
+
+    chat -.-> tools
+    tools -.-> claude
+    tools -.->|"proposed edits"| story
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## How the AI part works
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Writing a draft
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. The form sends the brief, and any attached text files or images, to `/api/draft`.
+2. The route checks the input and the rate limit. It then builds the system prompt from the shared writing baseline, the rules for the chosen type (newsroom post or story) and the draft instructions.
+3. Claude writes one element per line, each starting with a short tag: `# ` for the headline, `> ` for a quote, and so on.
+4. The route passes the text on as it arrives, one JSON event per line. Each event is `text`, `done` or `error`, so the browser can tell a finished draft from a dropped connection.
+5. `parseDraft` turns the tagged lines into parts, and the page fills in as Claude writes.
+6. When the draft ends, every part loads into the reducer as a suggestion. The writer accepts, rejects or edits each one.
 
-## Learn More
+If Claude doesn't have a fact, such as a price or a name, it leaves a labelled placeholder. That becomes a "To fill in" or "Legal" flag.
 
-To learn more about Next.js, take a look at the following resources:
+### Rewriting one part
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Rewrite with AI** and **Shorten** send the chosen part to `/api/rewrite`, with the rest of the page as context. The result appears next to the original. **Accept** works only if:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- the AI finished writing
+- the result passes the code checks
+- the part hasn't changed since the writer asked
 
-## Deploy on Vercel
+### Checks
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The checks are plain code, so they don't cost an AI call. `findFlags` runs again on every edit and finds banned words and unfilled placeholders. `checkSuggestion` checks each rewrite for things like extra formatting, banned words and paragraph length.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Keeping it safe and cheap
+
+- **Rate limits:** each visitor can ask for 5 drafts and 10 rewrites a minute. The count is kept in memory, so each server instance has its own.
+- **Prompt caching:** the system prompt is marked for caching, because the skill files are long and rarely change.
+- **Logs:** the server logs token counts, stop reasons and error types. It never logs the copy, the brief or the key.
+
+### Planned: AI review (SAM-84)
+
+Not built yet. Claude will read the finished story and return findings as JSON.
+
+### Planned: Ask AI chat (SAM-85)
+
+Not built yet. The **Ask AI** tab only says "Coming soon".
+
+## Decisions
+
+### Why tags for streaming, but JSON for review?
+
+A draft is long, so the writer should see it as it's written. A tagged line can be shown before the next one arrives, but half a JSON object can't be parsed. A review is different: code needs every field to be there before it can use a finding, and there's nothing useful to show halfway. So the planned review will use JSON.
+
+### Why does a person accept every change?
+
+The writer is responsible for the copy, and AI can be confidently wrong. AI text is marked as a suggestion, **Send** stays off until each one is accepted or rejected, and **Undo** can reverse a change to the text.
+
+### Why code checks plus AI checks?
+
+Code is best for rules with a clear answer, such as a banned word or a missing price. It's instant, free and gives the same answer every time. It can't judge whether a claim needs proof or a quote sounds made up. The planned AI review will cover that, and the code checks will stay.
+
+### Why made-up products?
+
+Northfold and its products don't exist. No one can mistake the sample copy for a real announcement, and the demo never puts false claims in a real company's mouth.
+
+## Tests
+
+| Command | What it runs |
+|---|---|
+| `npm test` | Unit and component tests with Vitest and Testing Library. No test calls the real AI. |
+| `npm run e2e` | Playwright in Chromium. For now it's one test that the home page loads. |
+| `npm run lint` | ESLint |
+| `npx tsc --noEmit` | Type check |
+
+Tests sit next to the code they cover. The most important ones are for the reducer (`storyReducer.test.ts`), the parser (`parseDraft.test.ts`) and the checks (`checkDraft.test.ts` and `findFlags.test.ts`).
+
+## Not built yet
+
+- AI review and the Ask AI chat
+- Saving pages. A refresh loses your work, and the pages on the start screen are samples.
+- Adding, moving and deleting parts
+- Starting from a blank page with **I'll write it**
+- Separate editor and legal approval steps. **Send** shows the final story, but doesn't send it to anyone.
+
+## Demo
+
+See the [5-minute demo script](docs/demo.md).
