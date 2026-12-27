@@ -2,7 +2,7 @@
 import { useRef, type ComponentProps } from "react";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
-import type { PartField } from "./storyReducer";
+import { hasFinishedSuggestions, hasSuggestions, type PartField } from "./storyReducer";
 import StoryCard from "./story-card/StoryCard";
 import styles from "./EditorScreen.module.css";
 
@@ -13,14 +13,19 @@ type EditorScreenProps = {
     action?: ComponentProps<typeof StoryCard>["action"];
     status: string;
     voice: string;
-    hasAiDraft: boolean;
     parts: StoryPart[];
     flags: Flag[];
     selectedPartId: string | null;
     canEdit: boolean;
+    canUndo: boolean;
     onSelectPart: (partId: string) => void;
     onEditPart: (partId: string, field: PartField, value: string) => void;
     onClosePart: () => void;
+    onAcceptPart: (partId: string) => void;
+    onRejectPart: (partId: string) => void;
+    onAcceptAll: () => void;
+    onDiscardAll: () => void;
+    onUndo: () => void;
 };
 
 export default function EditorScreen({
@@ -30,14 +35,19 @@ export default function EditorScreen({
     action,
     status,
     voice,
-    hasAiDraft,
     parts,
     flags,
     selectedPartId,
     canEdit,
+    canUndo,
     onSelectPart,
     onEditPart,
     onClosePart,
+    onAcceptPart,
+    onRejectPart,
+    onAcceptAll,
+    onDiscardAll,
+    onUndo,
 }: EditorScreenProps) {
     const selectedPart = parts.find((part) => part.id === selectedPartId) ?? null;
     const stageRef = useRef<HTMLDivElement>(null);
@@ -54,6 +64,20 @@ export default function EditorScreen({
     function handleClose() {
         focusSelectedPart();
         onClosePart();
+    }
+
+    function handleAccept(partId: string) {
+        focusSelectedPart();
+        onAcceptPart(partId);
+    }
+
+    function handleReject(partId: string) {
+        const buttons = Array.from(
+            stageRef.current?.querySelectorAll<HTMLButtonElement>("[aria-pressed]") ?? [],
+        );
+        const index = parts.findIndex((part) => part.id === partId);
+        (buttons[index + 1] ?? buttons[index - 1])?.focus();
+        onRejectPart(partId);
     }
 
     return (
@@ -75,11 +99,19 @@ export default function EditorScreen({
             <ReviewSidebar
                 status={status}
                 voice={voice}
-                hasAiDraft={hasAiDraft}
+                canAcceptAll={hasFinishedSuggestions(parts)}
+                canDiscardAll={hasSuggestions(parts)}
+                canUndo={canUndo}
+                canSend={canEdit && !hasSuggestions(parts)}
                 flags={flags}
                 selectedPart={selectedPart}
                 onEditPart={onEditPart}
                 onClosePart={handleClose}
+                onAcceptPart={handleAccept}
+                onRejectPart={handleReject}
+                onAcceptAll={onAcceptAll}
+                onDiscardAll={onDiscardAll}
+                onUndo={onUndo}
             />
         </div>
     );

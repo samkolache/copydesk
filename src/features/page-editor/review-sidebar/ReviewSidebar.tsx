@@ -12,11 +12,19 @@ import styles from "./ReviewSidebar.module.css";
 type ReviewSidebarProps = {
     status: string;
     voice: string;
-    hasAiDraft: boolean;
+    canAcceptAll: boolean;
+    canDiscardAll: boolean;
+    canUndo: boolean;
+    canSend: boolean;
     flags: Flag[];
     selectedPart: StoryPart | null;
     onEditPart: (partId: string, field: PartField, value: string) => void;
     onClosePart: () => void;
+    onAcceptPart: (partId: string) => void;
+    onRejectPart: (partId: string) => void;
+    onAcceptAll: () => void;
+    onDiscardAll: () => void;
+    onUndo: () => void;
 };
 
 const badgeFor: Record<FlagType, { type: "legal" | "brand" | "draft"; words: string }> = {
@@ -72,21 +80,57 @@ function FlagList({ flags, intro }: { flags: Flag[]; intro: string }) {
     );
 }
 
-function Overview({ status, voice, hasAiDraft, flags }: Pick<ReviewSidebarProps, "status" | "voice" | "hasAiDraft" | "flags">) {
+type OverviewProps = Pick<
+    ReviewSidebarProps,
+    | "status"
+    | "voice"
+    | "canAcceptAll"
+    | "canDiscardAll"
+    | "canUndo"
+    | "canSend"
+    | "flags"
+    | "onAcceptAll"
+    | "onDiscardAll"
+    | "onUndo"
+>;
+
+function Overview({
+    status,
+    voice,
+    canAcceptAll,
+    canDiscardAll,
+    canUndo,
+    canSend,
+    flags,
+    onAcceptAll,
+    onDiscardAll,
+    onUndo,
+}: OverviewProps) {
+    const statusRef = useRef<HTMLHeadingElement>(null);
     const [tab, setTab] = useState<"checks" | "ask">("checks");
     const tabs = [
         { value: "checks", label: `Checks (${flags.length})` },
         { value: "ask", label: "Ask AI" },
     ] as const;
 
+    function handleAcceptAll() {
+        statusRef.current?.focus();
+        onAcceptAll();
+    }
+
+    function handleDiscardAll() {
+        statusRef.current?.focus();
+        onDiscardAll();
+    }
+
     return (
         <>
-            <h2 className={styles.status}>{status}</h2>
+            <h2 ref={statusRef} tabIndex={-1} className={styles.status}>{status}</h2>
             <p className={styles.voice}>{voice}</p>
-            {hasAiDraft && (
+            {canDiscardAll && (
                 <div className={styles.row}>
-                    <Button variant="main" onClick={() => console.log("accept all")}>Accept all</Button>
-                    <Button variant="secondary" onClick={() => console.log("discard all")}>Discard all</Button>
+                    {canAcceptAll && <Button variant="main" onClick={handleAcceptAll}>Accept all</Button>}
+                    <Button variant="secondary" onClick={handleDiscardAll}>Discard all</Button>
                 </div>
             )}
             <SegmentedControl
@@ -103,8 +147,8 @@ function Overview({ status, voice, hasAiDraft, flags }: Pick<ReviewSidebarProps,
                 <p className={styles.quiet}>Ask AI about this draft. Coming soon.</p>
             )}
             <footer className={styles.footer}>
-                <Button variant="quiet" onClick={() => console.log("undo")}>Undo</Button>
-                <Button variant="main" onClick={() => console.log("send for review")}>Send for review</Button>
+                <Button variant="quiet" disabled={!canUndo} onClick={onUndo}>Undo</Button>
+                <Button variant="main" disabled={!canSend} onClick={() => console.log("send for review")}>Send for review</Button>
             </footer>
         </>
     );
@@ -124,9 +168,13 @@ type PartEditorProps = {
     flags: Flag[];
     onEdit: (field: PartField, value: string) => void;
     onClose: () => void;
+    canUndo: boolean;
+    onAccept: () => void;
+    onReject: () => void;
+    onUndo: () => void;
 };
 
-function PartEditor({ part, flags, onEdit, onClose }: PartEditorProps) {
+function PartEditor({ part, flags, onEdit, onClose, canUndo, onAccept, onReject, onUndo }: PartEditorProps) {
     const firstFieldRef = useRef<HTMLTextAreaElement>(null);
     const fields = partFields.filter((field) => part[field] !== undefined);
 
@@ -140,6 +188,18 @@ function PartEditor({ part, flags, onEdit, onClose }: PartEditorProps) {
                 <h2 className={styles.status}>{part.heading || part.name}</h2>
                 <Button variant="quiet" onClick={onClose}>Done</Button>
             </div>
+            {part.suggestion && (
+                <>
+                    <Badge type="draft" className={styles.suggestion}>AI suggestion</Badge>
+                    {part.suggestion === "unfinished" && (
+                        <p className={styles.quiet}>The AI may not have finished this part. Check how it ends.</p>
+                    )}
+                    <div className={styles.row}>
+                        <Button variant="main" onClick={onAccept}>Accept</Button>
+                        <Button variant="secondary" onClick={onReject}>Reject</Button>
+                    </div>
+                </>
+            )}
             {fields.map((field, index) => (
                 <TextArea
                     key={field}
@@ -161,7 +221,7 @@ function PartEditor({ part, flags, onEdit, onClose }: PartEditorProps) {
                     <Button variant="quiet" onClick={() => console.log("move down", part.id)}>Move down</Button>
                 </div>
                 <div className={styles.row}>
-                    <Button variant="quiet" onClick={() => console.log("undo")}>Undo</Button>
+                    <Button variant="quiet" disabled={!canUndo} onClick={onUndo}>Undo</Button>
                     <Button variant="secondary" onClick={() => console.log("delete", part.id)}>Delete</Button>
                 </div>
             </footer>
@@ -174,6 +234,8 @@ export default function ReviewSidebar({
     flags,
     onEditPart,
     onClosePart,
+    onAcceptPart,
+    onRejectPart,
     ...rest
 }: ReviewSidebarProps) {
     return (
@@ -185,6 +247,10 @@ export default function ReviewSidebar({
                     flags={flags.filter((flag) => flag.partId === selectedPart.id)}
                     onEdit={(field, value) => onEditPart(selectedPart.id, field, value)}
                     onClose={onClosePart}
+                    canUndo={rest.canUndo}
+                    onAccept={() => onAcceptPart(selectedPart.id)}
+                    onReject={() => onRejectPart(selectedPart.id)}
+                    onUndo={rest.onUndo}
                 />
             ) : (
                 <Overview flags={flags} {...rest} />

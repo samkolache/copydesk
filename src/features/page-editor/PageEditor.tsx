@@ -2,8 +2,9 @@
 import { useEffect, useReducer } from "react";
 import { useDraftStream, type DraftBrief, type DraftStreamState } from "@/hooks/useDraftStream";
 import { parseDraft } from "@/lib/draft/parseDraft";
+import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
-import { emptyStory, openFlags, storyReducer } from "./storyReducer";
+import { emptyStory, hasSuggestions, openFlags, storyReducer } from "./storyReducer";
 import { forDisplay, toFlags, toStoryParts } from "./toStory";
 
 type PageEditorProps = DraftBrief & {
@@ -26,7 +27,7 @@ function statusFor(state: DraftStreamState) {
         case "streaming":
             return "AI is writing your draft. You can read along.";
         case "done":
-            return "Read the draft. Accept all, or click a part to check it first.";
+            return state.stopReason === "end_turn" ? aiDraft.status : "Read what was written, or try again.";
         default:
             return "Read what was written, or try again.";
     }
@@ -48,16 +49,14 @@ function bannerFor(state: DraftStreamState) {
             if (state.stopReason === "refusal") {
                 return { variant: "warning", text: "The AI declined to write this draft. Change the brief and try again." } as const;
             }
-            return {
-                variant: "primary",
-                text: "This is an AI draft. Read it through, then Accept all, or click any part to check it first.",
-            } as const;
+            return aiDraft.banner;
     }
 }
 
 export default function PageEditor({ date, ...brief }: PageEditorProps) {
     const { state, draft, writing, stop, tryAgain } = useDraftStream(brief);
     const [story, dispatch] = useReducer(storyReducer, emptyStory);
+    const finishedWell = state.status === "done" && state.stopReason === "end_turn";
 
     useEffect(() => {
         if (writing) {
@@ -65,15 +64,14 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
             return;
         }
         const parts = toStoryParts(parseDraft(draft));
-        dispatch({ type: "load", parts: forDisplay(parts), flags: toFlags(parts) });
-    }, [writing, draft]);
+        dispatch({ type: "load", parts: forDisplay(parts), flags: toFlags(parts), cutOff: !finishedWell });
+    }, [writing, draft, finishedWell]);
 
     function handleTryAgain() {
-        if (story.edited && !window.confirm("Try again? The new draft will replace your edits.")) return;
+        if (story.past.length > 0 && !window.confirm("Try again? The new draft will replace your changes.")) return;
         tryAgain();
     }
 
-    const finishedWell = state.status === "done" && state.stopReason === "end_turn";
     const action = writing
         ? { label: "Stop", onClick: stop }
         : finishedWell
@@ -82,23 +80,29 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
 
     const canEdit = !writing && story.parts.length > 0;
     const parts = canEdit ? story.parts : forDisplay(toStoryParts(parseDraft(draft)));
+    const isYours = canEdit && !hasSuggestions(story.parts);
 
     return (
         <EditorScreen
             kindLabel={kindLabels[brief.kind]}
             date={date}
-            banner={bannerFor(state)}
+            banner={isYours ? yourDraft.banner : bannerFor(state)}
             action={action}
-            status={statusFor(state)}
+            status={isYours ? yourDraft.status : statusFor(state)}
             voice={voices[brief.kind]}
-            hasAiDraft={finishedWell}
             canEdit={canEdit}
+            canUndo={story.past.length > 0}
             parts={parts}
             flags={canEdit ? openFlags(story) : []}
             selectedPartId={canEdit ? story.selectedPartId : null}
             onSelectPart={(partId) => dispatch({ type: "select", partId })}
             onEditPart={(partId, field, value) => dispatch({ type: "edit", partId, field, value })}
             onClosePart={() => dispatch({ type: "close" })}
+            onAcceptPart={(partId) => dispatch({ type: "accept", partId })}
+            onRejectPart={(partId) => dispatch({ type: "reject", partId })}
+            onAcceptAll={() => dispatch({ type: "acceptAll" })}
+            onDiscardAll={() => dispatch({ type: "discardAll" })}
+            onUndo={() => dispatch({ type: "undo" })}
         />
     );
 }

@@ -39,6 +39,7 @@
 }
 
 .part {
+    position: relative;
     display: block;
     width: calc(100% + 2 * var(--space-12));
     margin-inline: calc(-1 * var(--space-12));
@@ -59,6 +60,23 @@
 
 .part:enabled:hover {
     background-color: var(--color-inset);
+}
+
+.suggestion::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-inline-start: var(--step-line-width) dashed var(--color-action-text);
+}
+
+.hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 .selected,

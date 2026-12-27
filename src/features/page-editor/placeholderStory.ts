@@ -16,6 +16,7 @@ export type StoryPart = {
     dateline?: string;
     heading?: string;
     attribution?: string;
+    suggestion?: "finished" | "unfinished";
 };
 
 export type FlagType = "legal" | "brand" | "style" | "toFill";

@@ -22,6 +22,14 @@
     font-weight: var(--font-weight-headline);
 }
 
+.status:focus {
+    outline: none;
+}
+
+.suggestion {
+    align-self: flex-start;
+}
+
 .voice {
     margin-block: calc(var(--space-12) - var(--space-16));
     color: var(--color-text-quiet);

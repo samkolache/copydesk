@@ -73,7 +73,7 @@ function PartBlock({
     canEdit: boolean;
     onSelect: () => void;
 }) {
-    const classes = [styles.part, kindClass[part.kind], selected && styles.selected]
+    const classes = [styles.part, kindClass[part.kind], part.suggestion && styles.suggestion, selected && styles.selected]
         .filter(Boolean)
         .join(" ");
     const text = part.kind === "quote" ? quoteText(part.text, part.attribution ?? "") : part.text;
@@ -81,6 +81,7 @@ function PartBlock({
 
     return (
         <button type="button" className={classes} aria-pressed={selected} disabled={!canEdit} onClick={onSelect}>
+            {part.suggestion && <span className={styles.hidden}>AI suggestion: </span>}
             {part.heading && <span className={styles.partHeading}>{part.heading}</span>}
             {(text || part.dateline) && <span className={styles.partText}>
                 {part.dateline && <strong className={styles.dateline}>{part.dateline} </strong>}
