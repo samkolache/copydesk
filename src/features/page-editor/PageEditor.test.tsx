@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useDraftStream } from "@/hooks/useDraftStream";
 import PageEditor from "./PageEditor";
 
@@ -35,7 +35,7 @@ beforeEach(() => {
 it("locks parts while AI writes and unlocks them after", () => {
     mockStream("streaming");
     const { rerender } = render(editor());
-    expect(screen.getByRole("button", { name: "Meet Northfold Buds" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Meet Northfold Buds/ })).toBeDisabled();
     mockStream("stopped");
     rerender(editor());
     expect(screen.getByRole("button", { name: /AI suggestion.*Meet Northfold Buds/ })).toBeEnabled();
@@ -71,6 +71,20 @@ it("shows the server's message in the banner when the brief is too long", async 
     vi.stubGlobal("fetch", async () => Response.json({ error: "This brief is too long." }, { status: 413 }));
     render(editor());
     expect(await screen.findByText("This brief is too long.")).toBeInTheDocument();
+});
+
+it("announces the draft's state once, and never the streaming words", async () => {
+    mockStream("streaming");
+    const { rerender } = render(editor());
+    const region = screen.getByRole("status");
+    expect(screen.getByRole("article")).toHaveAttribute("aria-busy", "true");
+    await waitFor(() => expect(region).toHaveTextContent(/^AI is writing your draft\.$/));
+    expect(document.querySelector("[aria-live], [role=status], [role=alert]")).toBe(region);
+
+    mockStream("stopped");
+    rerender(editor());
+    await waitFor(() => expect(region).toHaveTextContent(/^Stopped\. Your draft so far is kept\.$/));
+    expect(screen.getByRole("article")).toHaveAttribute("aria-busy", "false");
 });
 
 describe("tidying a finished draft", () => {
@@ -120,6 +134,26 @@ describe("tidying a finished draft", () => {
         expect(screen.getByRole("button", { name: "Accept all" })).toBeInTheDocument();
     });
 
+    it("announces that the draft is ready", async () => {
+        await finish(async () => Response.json({ findings: [] }));
+        await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Draft ready. 2 parts, 1 check."));
+    });
+
+    it("moves focus to the banner only if the button that had it goes away", async () => {
+        let respond: (response: Response) => void = () => {};
+        await finish(() => new Promise((resolve) => (respond = resolve)));
+        screen.getByRole("button", { name: "Stop" }).focus();
+        await act(async () => respond(Response.json({ findings: [] })));
+        expect(screen.getByText(/^This is an AI draft/)).toHaveFocus();
+    });
+
+    it("leaves focus alone when the draft is ready and Stop didn't have it", async () => {
+        let respond: (response: Response) => void = () => {};
+        await finish(() => new Promise((resolve) => (respond = resolve)));
+        await act(async () => respond(Response.json({ findings: [] })));
+        expect(document.body).toHaveFocus();
+    });
+
     it.each([
         ["the AI is down", async () => Response.json({ error: "No" }, { status: 502 })],
         ["the brief is too long", async () => Response.json({ error: "No" }, { status: 413 })],
@@ -129,7 +163,7 @@ describe("tidying a finished draft", () => {
         await finish(response);
         expect(screen.getByRole("button", { name: /empower people/ })).toBeEnabled();
         expect(screen.getByText("Checks (1)")).toBeInTheDocument();
-        expect(screen.getByRole("alert")).toHaveTextContent("The AI didn’t finish checking this draft");
+        expect(screen.getByText(/^The AI didn’t finish checking this draft/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Accept all" })).toBeInTheDocument();
     });
 

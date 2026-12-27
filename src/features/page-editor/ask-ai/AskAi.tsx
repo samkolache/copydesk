@@ -28,14 +28,6 @@ type AskAiProps = EditActions & {
 
 const chips = ["Make it shorter", "Write a new headline", "Add a quote"];
 
-function statusFor(exchange: Exchange | undefined) {
-    if (exchange?.status === "answering") return "AI is answering.";
-    if (exchange?.status === "stopped") return "Stopped.";
-    if (exchange?.status !== "done") return "";
-    if (exchange.edits.length === 0) return "The AI answered.";
-    return `The AI answered and suggested ${exchange.edits.length === 1 ? "1 edit" : `${exchange.edits.length} edits`}.`;
-}
-
 type EditViewProps = EditActions & {
     edit: ChatEdit;
     part: StoryPart | undefined;
@@ -163,7 +155,6 @@ export default function AskAi({
                     ))}
                 </ol>
             )}
-            <p role="status" className={styles.hidden}>{statusFor(last)}</p>
             {chat.length > maxExchanges && (
                 <p className={styles.quiet}>This is a long chat, so the AI only sees the latest messages.</p>
             )}

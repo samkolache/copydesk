@@ -12,7 +12,7 @@ export default function Banner({ variant = "primary", children, className, ...re
         .join(" ");
 
     return (
-        <p {...rest} className={classes} role={variant === "error" ? "alert" : "status"}>
+        <p {...rest} className={classes}>
             {children}
         </p>
     );
