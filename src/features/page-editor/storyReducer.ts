@@ -1,5 +1,6 @@
 import { findFlags, partFields } from "./findFlags";
 import type { Flag, StoryPart } from "./placeholderStory";
+import { wholeWords } from "./wholeWords";
 
 export type PartField = (typeof partFields)[number];
 
@@ -51,7 +52,7 @@ function swapWords(part: StoryPart, words: string, suggestion: string): StoryPar
     const next = { ...part };
     for (const field of partFields) {
         const value = part[field];
-        if (value !== undefined) next[field] = value.replaceAll(words, () => suggestion);
+        if (value !== undefined) next[field] = value.replace(wholeWords(words), () => suggestion);
     }
     return next;
 }

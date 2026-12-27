@@ -1,5 +1,6 @@
 import { findBannedWords, type BannedWord } from "@/lib/draft/checkDraft";
 import type { Flag, FlagType, StoryPart } from "./placeholderStory";
+import { wholeWords } from "./wholeWords";
 
 export const partFields = ["dateline", "heading", "text", "attribution"] as const;
 
@@ -26,10 +27,10 @@ function flagsInPart(part: StoryPart, draftFlags: Flag[]): Flag[] {
     const fromDraft = draftFlags.filter(
         (flag, index) =>
             flag.partId === part.id &&
-            text.includes(flag.words) &&
+            wholeWords(flag.words).test(text) &&
             draftFlags.findIndex((other) => other.partId === part.id && other.words === flag.words) === index,
     );
-    const unflagged = fromDraft.reduce((rest, flag) => rest.replaceAll(flag.words, "\n"), text);
+    const unflagged = fromDraft.reduce((rest, flag) => rest.replace(wholeWords(flag.words), "\n"), text);
 
     const placeholders = new Set(unflagged.match(placeholderPattern));
     const banned = findBannedWords(unflagged.replace(placeholderPattern, "\n"));

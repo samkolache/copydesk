@@ -3,6 +3,7 @@ import Banner from "@/components/banner/Banner";
 import Button from "@/components/button/Button";
 import type { Flag, StoryPart } from "../placeholderStory";
 import { quoteText } from "../quoteText";
+import { wholeWords } from "../wholeWords";
 import styles from "./StoryCard.module.css";
 
 type BannerVariant = "primary" | "success" | "warning" | "error";
@@ -33,7 +34,7 @@ function WithPlaceholders({ text }: { text: string }) {
 }
 
 function WithFlags({ text, flags }: { text: string; flags: Flag[] }) {
-    const marked = flags.filter((flag) => flag.type !== "toFill" && text.includes(flag.words));
+    const marked = flags.filter((flag) => flag.type !== "toFill" && wholeWords(flag.words).test(text));
     if (marked.length === 0) return <WithPlaceholders text={text} />;
 
     const [flag, ...rest] = marked;
@@ -41,7 +42,7 @@ function WithFlags({ text, flags }: { text: string; flags: Flag[] }) {
 
     return (
         <>
-            {text.split(flag.words).map((piece, index) => (
+            {text.split(wholeWords(flag.words)).map((piece, index) => (
                 <Fragment key={index}>
                     {index > 0 && <mark className={flagClass}>{flag.words}</mark>}
                     <WithFlags text={piece} flags={rest} />

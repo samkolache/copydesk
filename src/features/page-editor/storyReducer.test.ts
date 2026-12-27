@@ -185,6 +185,14 @@ describe("live checks", () => {
         expect(run(used, { type: "undo" }).parts).toEqual(typed.parts);
     });
 
+    it("swaps whole words only, leaving longer words alone and still flagged", () => {
+        const typed = run(loaded, type("We democratize sound. It democratizes music."));
+        const flag = headlineFlags(typed).find((found) => found.words === "democratize")!;
+        const used = run(typed, { type: "useSuggestion", flagId: flag.id });
+        expect(used.parts[0].text).toBe("We open up sound. It democratizes music.");
+        expect(words(used)).toEqual(["democratizes"]);
+    });
+
     it("ignores flags that are gone or have no suggestion", () => {
         expect(run(loaded, { type: "useSuggestion", flagId: "name" })).toBe(loaded);
         expect(run(loaded, { type: "useSuggestion", flagId: "missing" })).toBe(loaded);
