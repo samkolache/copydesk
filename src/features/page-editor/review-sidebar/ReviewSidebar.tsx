@@ -284,7 +284,14 @@ function Overview({
                 />
             )}
             <footer className={styles.footer}>
-                <Button variant="quiet" disabled={!canUndo} onClick={onUndo}>Undo</Button>
+                <Button
+                    variant="quiet"
+                    className={styles.footerAction}
+                    aria-disabled={!canUndo}
+                    onClick={() => canUndo && onUndo()}
+                >
+                    Undo
+                </Button>
                 <Button variant="main" disabled={!canSend} onClick={onSend}>Send</Button>
             </footer>
         </>
@@ -468,7 +475,7 @@ function PartEditor({
                     <div className={styles.row}>
                         <Button
                             variant="quiet"
-                            className={styles.move}
+                            className={styles.footerAction}
                             aria-disabled={!canMoveUp}
                             onClick={() => canMoveUp && onMove("up")}
                         >
@@ -476,7 +483,7 @@ function PartEditor({
                         </Button>
                         <Button
                             variant="quiet"
-                            className={styles.move}
+                            className={styles.footerAction}
                             aria-disabled={!canMoveDown}
                             onClick={() => canMoveDown && onMove("down")}
                         >
@@ -485,7 +492,14 @@ function PartEditor({
                     </div>
                 )}
                 <div className={styles.row}>
-                    <Button variant="quiet" disabled={!canUndo} onClick={onUndo}>Undo</Button>
+                    <Button
+                        variant="quiet"
+                        className={styles.footerAction}
+                        aria-disabled={!canUndo}
+                        onClick={() => canUndo && onUndo()}
+                    >
+                        Undo
+                    </Button>
                     {isMovable(part) && <Button variant="secondary" onClick={onDelete}>Delete</Button>}
                 </div>
             </footer>

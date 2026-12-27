@@ -56,6 +56,33 @@ it("moves focus to the part above when Undo takes back the part that is open", (
     expect(partButtons()[6]).toHaveFocus();
 });
 
+it.each([
+    ["an add, after Done", () => {
+        add("Paragraph");
+        press("Done");
+    }],
+    ["a move, with the part still open", () => {
+        fireEvent.click(partButtons()[3]);
+        press("Move down");
+    }],
+])("keeps focus on Undo when it takes back the last change: %s", (_, change) => {
+    render(<PlaceholderEditor />);
+    const words = partButtons().map((part) => part.textContent);
+    change();
+    expect(partButtons().map((part) => part.textContent)).not.toEqual(words);
+    expect(button("Undo")).toHaveAttribute("aria-disabled", "false");
+    button("Undo").focus();
+    press("Undo");
+    expect(partButtons().map((part) => part.textContent)).toEqual(words);
+    expect(button("Undo")).toHaveFocus();
+    expect(button("Undo")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Undo")).not.toHaveAttribute("disabled");
+
+    press("Undo");
+    expect(partButtons().map((part) => part.textContent)).toEqual(words);
+    expect(button("Undo")).toHaveFocus();
+});
+
 it("moves a part to the edge, where the button turns off but keeps focus", () => {
     render(<PlaceholderEditor />);
     fireEvent.click(partButtons()[4]);
@@ -70,7 +97,7 @@ it("moves a part to the edge, where the button turns off but keeps focus", () =>
 
     press("Undo");
     expect(selected()).toBe(4);
-    expect(button("Undo")).toBeDisabled();
+    expect(button("Undo")).toHaveAttribute("aria-disabled", "true");
 });
 
 it("deletes a part, focuses the part above, and brings it back with Undo", () => {
