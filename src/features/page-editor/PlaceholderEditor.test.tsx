@@ -27,8 +27,8 @@ it.each(placeholderStory.parts.map((part, index) => [part.id, index] as const))(
         fireEvent.click(part);
         expect(part).toHaveAttribute("aria-pressed", "true");
 
+        expect(sidebar().getByRole("heading", { level: 2 })).toHaveFocus();
         const fields = sidebar().getAllByRole("textbox");
-        expect(fields[0]).toHaveFocus();
         fields.forEach((field, fieldIndex) => {
             fireEvent.change(field, { target: { value: `Changed ${fieldIndex}` } });
             expect(field).toHaveValue(`Changed ${fieldIndex}`);
@@ -44,6 +44,14 @@ it("goes back to the overview with Done and returns focus to the part", () => {
     fireEvent.click(sidebar().getByRole("button", { name: "Done" }));
     expect(sidebar().getByRole("button", { name: "Accept all" })).toBeInTheDocument();
     expect(headline).toHaveFocus();
+});
+
+it("goes back to the overview with Escape and returns focus to the part", () => {
+    render(<PlaceholderEditor />);
+    fireEvent.click(partButtons()[3]);
+    fireEvent.keyDown(sidebar().getByLabelText("Text"), { key: "Escape" });
+    expect(sidebar().getByRole("button", { name: "Accept all" })).toBeInTheDocument();
+    expect(partButtons()[3]).toHaveFocus();
 });
 
 it("goes back to the overview when the selected part is clicked again", () => {
@@ -71,7 +79,7 @@ it("accepts everything, updates the messages, and undoes it", () => {
     expect(sidebar().getByRole("button", { name: "Send" })).toBeDisabled();
 
     press("Accept all");
-    expect(card().getByRole("status")).toHaveTextContent("This is your draft.");
+    expect(card().getByText(/^This is your draft\./)).toBeInTheDocument();
     const status = sidebar().getByRole("heading", { level: 2 });
     expect(status).toHaveTextContent("Your draft.");
     expect(status).toHaveFocus();
@@ -79,7 +87,7 @@ it("accepts everything, updates the messages, and undoes it", () => {
     expect(sidebar().getByRole("button", { name: "Send" })).toBeEnabled();
 
     press("Undo");
-    expect(card().getByRole("status")).toHaveTextContent("This is an AI draft.");
+    expect(card().getByText(/^This is an AI draft\./)).toBeInTheDocument();
     expect(sidebar().getByRole("button", { name: "Accept all" })).toBeInTheDocument();
     expect(sidebar().getByRole("button", { name: "Send" })).toBeDisabled();
 });
@@ -107,7 +115,7 @@ it("discards everything to an empty headline and subhead, and undoes it", () => 
     render(<PlaceholderEditor />);
     const count = partButtons().length;
     press("Discard all");
-    expect(partButtons().map((part) => part.textContent)).toEqual(["Empty headline", "Empty subhead"]);
+    expect(partButtons().map((part) => part.textContent)).toEqual(["Headline: Empty headline", "Subhead: Empty subhead"]);
     press("Undo");
     expect(partButtons()).toHaveLength(count);
 });
@@ -151,6 +159,7 @@ it("selects the part and scrolls to it with Show me, and leaves it selected", ()
     show();
     show();
     expect(partButtons()[3]).toHaveAttribute("aria-pressed", "true");
+    expect(partButtons()[3]).toHaveFocus();
     expect(scrolled).toEqual([partButtons()[3], partButtons()[3]]);
 });
 
@@ -173,8 +182,7 @@ it("shows the finished story after Send, and goes back to editing", async () => 
     fillIn(6, "Text");
     await act(async () => press("Send"));
 
-    const banner = card().getByRole("status");
-    expect(banner).toHaveTextContent("Sent. Your story is ready to publish.");
+    const banner = card().getByText("Sent. Your story is ready to publish.");
     expect(banner).toHaveFocus();
     expect(card().queryAllByRole("button")).toEqual([]);
     expect(screen.getByRole("article").querySelector("mark")).toBeNull();
@@ -206,5 +214,4 @@ it("disables Send when the headline is empty and leaves other empty parts out of
     await act(async () => press("Send"));
     expect(card().getByRole("heading", { level: 1 })).toHaveTextContent("My headline");
     expect(card().queryByText("Empty subhead")).toBeNull();
-    expect(sidebar().queryAllByRole("status")).toEqual([]);
 });

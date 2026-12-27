@@ -8,16 +8,16 @@ import styles from "./Banner.module.css";
 const css = readFileSync("src/components/banner/Banner.module.css", "utf8");
 
 const variants = [
-  ["primary", "status", "AI is writing this draft."],
-  ["success", "status", "The story was approved."],
-  ["warning", "status", "Facts still need filling in."],
-  ["error", "alert", "The draft couldn't be finished."],
+  ["primary", "AI is writing this draft."],
+  ["success", "The story was approved."],
+  ["warning", "Facts still need filling in."],
+  ["error", "The draft couldn't be finished."],
 ] as const;
 
 describe("Banner", () => {
-  it.each(variants)("%s is a <p> with role %s", (variant, role, text) => {
+  it.each(variants)("%s is a <p> in its own colour", (variant, text) => {
     render(<Banner variant={variant}>{text}</Banner>);
-    const banner = screen.getByRole(role);
+    const banner = screen.getByText(text);
     expect(banner.tagName).toBe("P");
     expect(banner).toHaveTextContent(text);
     expect(styles[variant]).toBeTruthy();
@@ -26,28 +26,14 @@ describe("Banner", () => {
 
   it("defaults to primary", () => {
     render(<Banner>AI is writing this draft.</Banner>);
-    expect(screen.getByRole("status")).toHaveClass(styles.primary);
+    expect(screen.getByText("AI is writing this draft.")).toHaveClass(styles.primary);
   });
 
-  it("only error interrupts the screen reader", () => {
-    render(
-      <>
-        <Banner variant="primary">One</Banner>
-        <Banner variant="success">Two</Banner>
-        <Banner variant="warning">Three</Banner>
-        <Banner variant="error">Four</Banner>
-      </>,
+  it("is never a live region, so the screen that shows it announces each change once", () => {
+    const { container } = render(
+      <>{variants.map(([variant, text]) => <Banner key={variant} variant={variant}>{text}</Banner>)}</>,
     );
-    expect(screen.getAllByRole("status")).toHaveLength(3);
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-  });
-
-  it("announces a text change in the same live region", () => {
-    const { rerender } = render(<Banner variant="primary">{""}</Banner>);
-    const region = screen.getByRole("status");
-    rerender(<Banner variant="primary">AI is writing this draft.</Banner>);
-    expect(screen.getByRole("status")).toBe(region);
-    expect(region).toHaveTextContent("AI is writing this draft.");
+    expect(container.querySelector("[role], [aria-live]")).toBeNull();
   });
 
   it("takes p attributes and className, and keeps variant off the element", () => {
@@ -60,7 +46,7 @@ describe("Banner", () => {
 
   it("is not a control and never takes focus", () => {
     render(<Banner variant="error">The draft couldn&apos;t be finished.</Banner>);
-    const banner = screen.getByRole("alert");
+    const banner = screen.getByText("The draft couldn't be finished.");
     expect(banner).not.toHaveAttribute("tabindex");
     banner.focus();
     expect(banner).not.toHaveFocus();
@@ -68,7 +54,7 @@ describe("Banner", () => {
 
   it("holds only text, with no close button, icon or link", () => {
     render(<Banner>The story was approved.</Banner>);
-    const banner = screen.getByRole("status");
+    const banner = screen.getByText("The story was approved.");
     expect(banner.childElementCount).toBe(0);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
@@ -79,7 +65,7 @@ describe("Banner", () => {
     expect(css).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
-  it("drops its padding when empty, so a waiting live region shows no box", () => {
+  it("drops its padding when empty, so it shows no box", () => {
     expect(css).toMatch(/\.banner:empty\s*{\s*padding:\s*0;?\s*}/);
   });
 
@@ -92,7 +78,7 @@ describe("Banner", () => {
       <Banner key="missing" />,
       // @ts-expect-error only text, no icons or links
       <Banner key="node"><strong>Bold</strong></Banner>,
-      // @ts-expect-error the role comes from the variant
+      // @ts-expect-error it never has a role
       <Banner key="role" role="alert">Hi</Banner>,
     ];
     expect(wrong).toBeTypeOf("function");
@@ -123,7 +109,7 @@ describe("Banner styles", () => {
 describe("accessibility", () => {
   it("has no axe violations", async () => {
     const { container } = render(
-      <>{variants.map(([variant, , text]) => <Banner key={variant} variant={variant}>{text}</Banner>)}</>,
+      <>{variants.map(([variant, text]) => <Banner key={variant} variant={variant}>{text}</Banner>)}</>,
     );
     const results = await axe.run(container, {
       rules: { "color-contrast": { enabled: false } },

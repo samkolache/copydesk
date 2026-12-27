@@ -157,10 +157,10 @@ it("shows errors in a Banner", async () => {
     await open();
     await ask("Shorter");
     await send({ type: "error", message: "Too many requests right now." });
-    expect(sidebar().getByRole("alert")).toHaveTextContent("Too many requests right now.");
+    expect(sidebar().getByText("Too many requests right now.")).toBeInTheDocument();
     await ask("Shorter");
     await send(text("Here"), { ...answer, stopReason: "max_tokens" } as ChatEvent);
-    expect(sidebar().getAllByRole("alert")[1]).toHaveTextContent("cut off");
+    expect(sidebar().getByText(/cut off/)).toBeInTheDocument();
 });
 
 function expectFocusKept(name: string) {

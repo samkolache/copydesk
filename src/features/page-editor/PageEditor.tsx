@@ -2,6 +2,7 @@
 import { useEffect, useReducer } from "react";
 import { useDraftStream, type DraftBrief, type DraftStreamState } from "@/hooks/useDraftStream";
 import { parseDraft } from "@/lib/draft/parseDraft";
+import type { DraftStatus } from "./announcements";
 import { aiDraft, tidyingDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize, unreviewedParts } from "./storyReducer";
@@ -57,6 +58,23 @@ function bannerFor(state: DraftStreamState) {
     }
 }
 
+function draftFor(state: DraftStreamState, isTidying: boolean): DraftStatus {
+    if (isTidying) return { status: "tidying" };
+    switch (state.status) {
+        case "loading":
+        case "streaming":
+            return { status: "writing" };
+        case "stopped":
+            return { status: "ended", message: "Stopped. Your draft so far is kept." };
+        case "error":
+            return { status: "ended", message: `Draft failed. ${state.message}` };
+        case "done":
+            return state.stopReason === "end_turn"
+                ? { status: "ready" }
+                : { status: "ended", message: bannerFor(state).text };
+    }
+}
+
 export default function PageEditor({ date, ...brief }: PageEditorProps) {
     const { state, draft, writing, stop, tryAgain } = useDraftStream(brief);
     const [story, dispatch] = useReducer(storyReducer, emptyStory);
@@ -99,6 +117,7 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
             date={date}
             banner={messages.banner}
             action={actionFor()}
+            draft={draftFor(state, isTidying)}
             status={messages.status}
             voice={voices[brief.kind]}
             canEdit={canEdit}

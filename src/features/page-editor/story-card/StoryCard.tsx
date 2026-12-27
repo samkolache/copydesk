@@ -19,6 +19,7 @@ type StoryCardProps = {
     flags: Flag[];
     selectedPartId: string | null;
     canEdit: boolean;
+    isBusy?: boolean;
     readMode?: boolean;
     onSelectPart: (partId: string) => void;
     onAdd: (kind: AddedKind) => void;
@@ -29,7 +30,10 @@ const placeholderPattern = /(\[[^\]]+\])/;
 function WithPlaceholders({ text }: { text: string }) {
     return text.split(placeholderPattern).map((piece, index) =>
         placeholderPattern.test(piece) ? (
-            <mark key={index} className={styles.placeholder}>{piece}</mark>
+            <Fragment key={index}>
+                <span className={styles.hidden}>To fill in: </span>
+                <mark className={styles.placeholder}>{piece}</mark>
+            </Fragment>
         ) : (
             piece
         ),
@@ -41,13 +45,18 @@ function WithFlags({ text, flags }: { text: string; flags: Flag[] }) {
     if (marked.length === 0) return <WithPlaceholders text={text} />;
 
     const [flag, ...rest] = marked;
-    const flagClass = flag.type === "legal" ? styles.legal : styles.brand;
+    const isLegal = flag.type === "legal";
 
     return (
         <>
             {text.split(wholeWords(flag.words)).map((piece, index) => (
                 <Fragment key={index}>
-                    {index > 0 && <mark className={flagClass}>{flag.words}</mark>}
+                    {index > 0 && (
+                        <>
+                            <span className={styles.hidden}>{isLegal ? "Needs proof: " : "Reword: "}</span>
+                            <mark className={isLegal ? styles.legal : styles.brand}>{flag.words}</mark>
+                        </>
+                    )}
                     <WithFlags text={piece} flags={rest} />
                 </Fragment>
             ))}
@@ -101,14 +110,27 @@ function emptyLabel(part: StoryPart) {
     return part.kind === "image" ? "Empty caption" : `Empty ${part.name.toLowerCase()}`;
 }
 
+function kindName(part: StoryPart) {
+    return part.heading === undefined ? part.name : "Section";
+}
+
+function labelFor(part: StoryPart, parts: StoryPart[]) {
+    const name = kindName(part);
+    const alike = parts.filter((other) => kindName(other) === name);
+    const label = alike.length > 1 ? `${name} ${alike.indexOf(part) + 1}` : name;
+    return part.suggestion ? `${label}, AI suggestion` : label;
+}
+
 function PartBlock({
     part,
+    label,
     flags,
     selected,
     canEdit,
     onSelect,
 }: {
     part: StoryPart;
+    label: string;
     flags: Flag[];
     selected: boolean;
     canEdit: boolean;
@@ -121,7 +143,7 @@ function PartBlock({
 
     return (
         <button type="button" className={classes} aria-pressed={selected} disabled={!canEdit} onClick={onSelect}>
-            {part.suggestion && <span className={styles.hidden}>AI suggestion: </span>}
+            <span className={styles.hidden}>{label}: </span>
             {part.kind === "image" && <ImageBox />}
             {part.heading && <span className={styles.partHeading}><WithFlags text={part.heading} flags={flags} /></span>}
             {(text || part.dateline) && <span className={styles.partText}>
@@ -143,6 +165,7 @@ export default function StoryCard({
     flags,
     selectedPartId,
     canEdit,
+    isBusy = false,
     readMode = false,
     onSelectPart,
     onAdd,
@@ -150,7 +173,8 @@ export default function StoryCard({
     const shownParts = readMode ? parts.filter((part) => !isEmpty(part)) : parts;
 
     return (
-        <article className={styles.card}>
+        <article className={styles.card} aria-busy={isBusy}>
+            {!readMode && <h1 className={styles.hidden}>{kindLabel} draft</h1>}
             <p className={styles.eyebrow}>
                 <span>{kindLabel}</span>
                 <time dateTime={date.iso}>{date.label}</time>
@@ -173,6 +197,7 @@ export default function StoryCard({
                     ) : (
                         <PartBlock
                             part={part}
+                            label={labelFor(part, parts)}
                             flags={flags.filter((flag) => flag.partId === part.id)}
                             selected={part.id === selectedPartId}
                             canEdit={canEdit}

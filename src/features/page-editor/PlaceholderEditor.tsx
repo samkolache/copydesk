@@ -25,6 +25,7 @@ export default function PlaceholderEditor() {
             kindLabel={kindLabel}
             date={date}
             banner={messages.banner}
+            draft={{ status: "ready" }}
             status={messages.status}
             voice={voice}
             canEdit

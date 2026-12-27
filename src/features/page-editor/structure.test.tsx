@@ -32,13 +32,13 @@ it.each([
     ["Paragraph", "Text", "Empty paragraph"],
     ["Quote", "Quote", "Empty quote"],
     ["Image", "Caption", "Empty caption"],
-])("adds an empty %s before About, opens it, and puts focus in its first field", (kind, label, empty) => {
+])("adds an empty %s before About, opens it, and puts focus on its heading", (kind, label, empty) => {
     render(<PlaceholderEditor />);
     add(kind);
     expect(selected()).toBe(7);
     expect(partButtons()[7]).toHaveTextContent(empty);
     expect(partButtons()[7]).not.toHaveTextContent("AI suggestion");
-    expect(sidebar().getByLabelText(label)).toHaveFocus();
+    expect(sidebar().getByRole("heading", { level: 2 })).toHaveFocus();
     expect(button("Rewrite with AI")).toBeDisabled();
     expect(button("Shorten")).toBeDisabled();
 

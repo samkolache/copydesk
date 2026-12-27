@@ -86,13 +86,13 @@ it("stops, then tries another", async () => {
         fireEvent.click(button("Stop"));
     });
     expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
-    expect(suggestion().getByRole("status")).toHaveTextContent("Stopped.");
+    expect(suggestion().getByText(/^Stopped\./)).toBeInTheDocument();
     expect(button("Accept")).toBeDisabled();
     await act(async () => {
         fireEvent.click(button("Try another"));
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(suggestion().getByRole("status")).toHaveTextContent("AI is writing");
+    expect(suggestion().getByText(/^AI is writing/)).toBeInTheDocument();
 });
 
 it("cancels the request when the suggestion is rejected early", async () => {
@@ -106,19 +106,19 @@ it("cancels the request when the suggestion is rejected early", async () => {
 it("shows errors in a Banner in the sidebar", async () => {
     await ask(1);
     await send({ type: "error", message: "Too many requests right now." });
-    expect(suggestion().getByRole("alert")).toHaveTextContent("Too many requests right now.");
+    expect(suggestion().getByText("Too many requests right now.")).toBeInTheDocument();
     expect(button("Accept")).toBeDisabled();
 });
 
 it("shows a server refusal and a cut-off answer as errors", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ error: "Bad part" }, { status: 400 }));
     await ask(1);
-    expect(suggestion().getByRole("alert")).toHaveTextContent("Bad part");
+    expect(suggestion().getByText("Bad part")).toBeInTheDocument();
     await act(async () => {
         fireEvent.click(button("Try another"));
     });
     await send({ type: "text", text: "Sound" }, { type: "done", stopReason: "max_tokens" });
-    expect(suggestion().getByRole("alert")).toHaveTextContent("cut off");
+    expect(suggestion().getByText(/cut off/)).toBeInTheDocument();
 });
 
 it("shows why a suggestion failed the checks", async () => {

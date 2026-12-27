@@ -89,10 +89,14 @@
     white-space: nowrap;
 }
 
-.selected,
-.selected:focus-visible {
+.selected {
     outline: 2px solid var(--color-action);
     outline-offset: 0;
+}
+
+.selected:focus-visible {
+    outline-width: var(--focus-ring-width);
+    outline-offset: 2px;
 }
 
 .partHeading,

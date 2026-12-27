@@ -28,6 +28,12 @@
     font-weight: var(--font-weight-subhead);
 }
 
+@media (max-width: 400px) {
+    .regular {
+        --padding-x: var(--segment-padding-x-small);
+    }
+}
+
 .label {
     padding: 0 0 var(--space-8);
     color: var(--color-text-quiet);

@@ -1,12 +1,14 @@
 "use client";
-import { useEffect, useRef, type ComponentProps } from "react";
+import { useEffect, useRef, type ComponentProps, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
+import type { DraftStatus } from "./announcements";
 import { sentBanner } from "./draftMessages";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
 import { hasFinishedSuggestions, hasSuggestions, hasWords, type AddedKind, type Exchange, type MoveDirection, type PartField, type Review, type Rewrite, type SendCheck, type StorySummary } from "./storyReducer";
 import StoryCard from "./story-card/StoryCard";
+import { useAnnouncer } from "./useAnnouncer";
 import styles from "./EditorScreen.module.css";
 
 type EditorScreenProps = {
@@ -14,6 +16,7 @@ type EditorScreenProps = {
     date: { iso: string; label: string };
     banner: ComponentProps<typeof StoryCard>["banner"];
     action?: ComponentProps<typeof StoryCard>["action"];
+    draft: DraftStatus;
     status: string;
     voice: string;
     parts: StoryPart[];
@@ -57,6 +60,7 @@ export default function EditorScreen({
     date,
     banner,
     action,
+    draft,
     status,
     voice,
     parts,
@@ -102,11 +106,20 @@ export default function EditorScreen({
     const isSent = summary !== null;
     const isChecking = sendCheck.status === "running";
     const isEditable = canEdit && !isChecking;
+    const focusedRef = useRef<Element | null>(null);
+    const { announcement, announce } = useAnnouncer({ draft, parts, flags, review, sendCheck, isSent, rewrites, chat });
 
     useEffect(() => {
         if (wasChecking.current && !isChecking) (sendCheckRef.current ?? bannerRef.current)?.focus();
         wasChecking.current = isChecking;
     }, [isChecking]);
+
+    useEffect(() => {
+        if (!focusedRef.current || focusedRef.current.isConnected) return;
+        focusedRef.current = null;
+        if (document.activeElement !== document.body) return;
+        (sendCheckRef.current ?? bannerRef.current)?.focus({ preventScroll: true });
+    });
 
     function focusSelectedPart() {
         stageRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
@@ -122,9 +135,15 @@ export default function EditorScreen({
         onClosePart();
     }
 
+    function handleKeyDown(event: KeyboardEvent) {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing || !selectedPart) return;
+        handleClose();
+    }
+
     function handleAccept(partId: string) {
         focusSelectedPart();
         onAcceptPart(partId);
+        announce("Accepted.");
     }
 
     function handleReject(partId: string) {
@@ -134,6 +153,7 @@ export default function EditorScreen({
         const index = parts.findIndex((part) => part.id === partId);
         (buttons[index + 1] ?? buttons[index - 1])?.focus();
         onRejectPart(partId);
+        announce("Rejected.");
     }
 
     function focusPartAbove(index: number) {
@@ -152,11 +172,34 @@ export default function EditorScreen({
         flushSync(onUndo);
         const partClosed = index !== -1 && !stageRef.current?.querySelector('[aria-pressed="true"]');
         if (partClosed) focusPartAbove(index);
+        announce("Undone.");
+    }
+
+    function handleAcceptAll() {
+        onAcceptAll();
+        announce("Accepted.");
+    }
+
+    function handleDiscardAll() {
+        onDiscardAll();
+        announce("Discarded.");
+    }
+
+    function handleAcceptRewrite(partId: string) {
+        onAcceptRewrite(partId);
+        announce("Accepted.");
+    }
+
+    function handleRejectRewrite(partId: string) {
+        onRejectRewrite(partId);
+        announce("Rejected.");
     }
 
     function handleShow(partId: string) {
         if (partId !== selectedPartId) flushSync(() => onSelectPart(partId));
-        stageRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
+        const part = stageRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+        part?.focus({ preventScroll: true });
+        part?.scrollIntoView({ block: "center" });
     }
 
     function handleBackToEditing() {
@@ -165,7 +208,19 @@ export default function EditorScreen({
     }
 
     return (
-        <div className={styles.screen}>
+        <div
+            className={styles.screen}
+            onKeyDown={handleKeyDown}
+            onFocus={(event) => {
+                focusedRef.current = event.target;
+            }}
+            onBlur={() => {
+                focusedRef.current = null;
+            }}
+        >
+            <p role="status" className={styles.announcer}>
+                <span key={announcement.id}>{announcement.text}</span>
+            </p>
             <div ref={stageRef} className={styles.stage}>
                 <StoryCard
                     kindLabel={kindLabel}
@@ -173,6 +228,7 @@ export default function EditorScreen({
                     banner={isSent ? sentBanner : banner}
                     bannerRef={bannerRef}
                     action={isSent || isChecking ? undefined : action}
+                    isBusy={draft.status === "writing"}
                     readMode={isSent}
                     parts={parts}
                     flags={flags}
@@ -202,8 +258,8 @@ export default function EditorScreen({
                 onUseSuggestion={onUseSuggestion}
                 onKeepFlag={onKeepFlag}
                 onShowPart={handleShow}
-                onAcceptAll={onAcceptAll}
-                onDiscardAll={onDiscardAll}
+                onAcceptAll={handleAcceptAll}
+                onDiscardAll={handleDiscardAll}
                 onUndo={handleUndo}
                 onSend={onSend}
                 onBackToEditing={handleBackToEditing}
@@ -216,8 +272,8 @@ export default function EditorScreen({
                 rewrites={rewrites}
                 onRewrite={onRewrite}
                 onStopRewrite={onStopRewrite}
-                onAcceptRewrite={onAcceptRewrite}
-                onRejectRewrite={onRejectRewrite}
+                onAcceptRewrite={handleAcceptRewrite}
+                onRejectRewrite={handleRejectRewrite}
                 chat={chat}
                 onAsk={onAsk}
                 onStopAnswer={onStopAnswer}

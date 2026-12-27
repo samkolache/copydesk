@@ -8,6 +8,7 @@ import SegmentedControl from "@/components/segmented-control/SegmentedControl";
 import TextArea from "@/components/text-field/TextArea";
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import AskAi from "../ask-ai/AskAi";
+import { count } from "../count";
 import { isBlank, partFields } from "../findFlags";
 import type { Flag, FlagType, StoryPart } from "../placeholderStory";
 import RewriteSuggestion from "../rewrite-suggestion/RewriteSuggestion";
@@ -413,10 +414,6 @@ function Overview({
     );
 }
 
-function count(amount: number, one: string, many: string) {
-    return `${amount} ${amount === 1 ? one : many}`;
-}
-
 function SentOverview({ summary, onBackToEditing }: { summary: StorySummary; onBackToEditing: () => void }) {
     const { accepted, edited, fixed } = summary;
 
@@ -485,11 +482,12 @@ function PartEditor({
     onAcceptRewrite,
     onRejectRewrite,
 }: PartEditorProps) {
+    const headingRef = useRef<HTMLHeadingElement>(null);
     const firstFieldRef = useRef<HTMLTextAreaElement>(null);
     const fields = partFields.filter((field) => part[field] !== undefined);
 
     useEffect(() => {
-        firstFieldRef.current?.focus();
+        headingRef.current?.focus();
     }, []);
 
     function handleUse(flagId: string) {
@@ -518,7 +516,7 @@ function PartEditor({
     return (
         <>
             <div className={styles.partHeader}>
-                <h2 className={styles.status}>{part.heading || part.name}</h2>
+                <h2 ref={headingRef} tabIndex={-1} className={styles.status}>{part.heading || part.name}</h2>
                 <Button variant="quiet" onClick={onClose}>Done</Button>
             </div>
             {part.suggestion && !rewrite && (
