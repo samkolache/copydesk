@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef, type ComponentProps, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
+import { useIsShown } from "@/hooks/useIsShown";
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import type { DraftStatus } from "./announcements";
 import { sentBanner } from "./draftMessages";
@@ -106,8 +107,17 @@ export default function EditorScreen({
     const isSent = summary !== null;
     const isChecking = sendCheck.status === "running";
     const isEditable = canEdit && !isChecking;
+    const openerRef = useRef<HTMLButtonElement>(null);
+    const [barRef, isPhone] = useIsShown();
+    const [isSheetOpen, setIsSheetOpen] = useState(false);
+    const [checkStatus, setCheckStatus] = useState(sendCheck.status);
     const focusedRef = useRef<Element | null>(null);
     const { announcement, announce } = useAnnouncer({ draft, parts, flags, review, sendCheck, isSent, rewrites, chat });
+
+    if (sendCheck.status !== checkStatus) {
+        setCheckStatus(sendCheck.status);
+        if (sendCheck.status === "blocked" || sendCheck.status === "error") setIsSheetOpen(true);
+    }
 
     useEffect(() => {
         if (wasChecking.current && !isChecking) (sendCheckRef.current ?? bannerRef.current)?.focus();
@@ -126,22 +136,49 @@ export default function EditorScreen({
     }
 
     function handleSelect(partId: string) {
-        if (partId === selectedPartId) focusSelectedPart();
+        const isSelected = partId === selectedPartId;
+        if (isSelected && isPhone) {
+            setIsSheetOpen(true);
+            return;
+        }
+        if (isSelected) focusSelectedPart();
+        setIsSheetOpen(!isSelected);
         onSelectPart(partId);
+    }
+
+    function handleAdd(kind: AddedKind) {
+        setIsSheetOpen(true);
+        onAddPart(kind);
+    }
+
+    function handleOpenSheet() {
+        if (selectedPart) onClosePart();
+        setIsSheetOpen(true);
+    }
+
+    function handleCloseSheet() {
+        if (selectedPart) {
+            handleClose();
+            return;
+        }
+        flushSync(() => setIsSheetOpen(false));
+        openerRef.current?.focus();
     }
 
     function handleClose() {
         focusSelectedPart();
+        setIsSheetOpen(false);
         onClosePart();
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-        if (event.key !== "Escape" || event.nativeEvent.isComposing || !selectedPart) return;
-        handleClose();
+        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        if (selectedPart || (isPhone && isSheetOpen)) handleCloseSheet();
     }
 
     function handleAccept(partId: string) {
         focusSelectedPart();
+        setIsSheetOpen(false);
         onAcceptPart(partId);
         announce("Accepted.");
     }
@@ -152,6 +189,7 @@ export default function EditorScreen({
         );
         const index = parts.findIndex((part) => part.id === partId);
         (buttons[index + 1] ?? buttons[index - 1])?.focus();
+        setIsSheetOpen(false);
         onRejectPart(partId);
         announce("Rejected.");
     }
@@ -163,7 +201,10 @@ export default function EditorScreen({
 
     function handleDelete(partId: string) {
         const index = parts.findIndex((part) => part.id === partId);
-        flushSync(() => onDeletePart(partId));
+        flushSync(() => {
+            setIsSheetOpen(false);
+            onDeletePart(partId);
+        });
         focusPartAbove(index);
     }
 
@@ -171,7 +212,10 @@ export default function EditorScreen({
         const index = parts.findIndex((part) => part.id === selectedPartId);
         flushSync(onUndo);
         const partClosed = index !== -1 && !stageRef.current?.querySelector('[aria-pressed="true"]');
-        if (partClosed) focusPartAbove(index);
+        if (partClosed) {
+            setIsSheetOpen(false);
+            focusPartAbove(index);
+        }
         announce("Undone.");
     }
 
@@ -196,14 +240,20 @@ export default function EditorScreen({
     }
 
     function handleShow(partId: string) {
-        if (partId !== selectedPartId) flushSync(() => onSelectPart(partId));
+        flushSync(() => {
+            setIsSheetOpen(false);
+            if (partId !== selectedPartId) onSelectPart(partId);
+        });
         const part = stageRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
         part?.focus({ preventScroll: true });
         part?.scrollIntoView({ block: "center" });
     }
 
     function handleBackToEditing() {
-        flushSync(onBackToEditing);
+        flushSync(() => {
+            setIsSheetOpen(false);
+            onBackToEditing();
+        });
         bannerRef.current?.focus();
     }
 
@@ -218,9 +268,6 @@ export default function EditorScreen({
                 focusedRef.current = null;
             }}
         >
-            <p role="status" className={styles.announcer}>
-                <span key={announcement.id}>{announcement.text}</span>
-            </p>
             <div ref={stageRef} className={styles.stage}>
                 <StoryCard
                     kindLabel={kindLabel}
@@ -235,10 +282,23 @@ export default function EditorScreen({
                     selectedPartId={selectedPartId}
                     canEdit={isEditable}
                     onSelectPart={handleSelect}
-                    onAdd={onAddPart}
+                    onAdd={handleAdd}
                 />
             </div>
             <ReviewSidebar
+                sheet={{
+                    isPhone,
+                    isOpen: isSheetOpen,
+                    barRef,
+                    onOpen: handleOpenSheet,
+                    onClose: handleCloseSheet,
+                }}
+                openerRef={openerRef}
+                liveRegion={
+                    <p role="status" className={styles.announcer}>
+                        <span key={announcement.id}>{announcement.text}</span>
+                    </p>
+                }
                 status={status}
                 voice={voice}
                 canAcceptAll={isEditable && hasFinishedSuggestions(parts)}

@@ -179,7 +179,7 @@ export default function StoryCard({
                 <span>{kindLabel}</span>
                 <time dateTime={date.iso}>{date.label}</time>
             </p>
-            <div className={styles.status}>
+            <div className={action ? `${styles.status} ${styles.pinned}` : styles.status}>
                 <Banner ref={bannerRef} tabIndex={-1} variant={banner.variant} className={styles.banner}>
                     {banner.text}
                 </Banner>

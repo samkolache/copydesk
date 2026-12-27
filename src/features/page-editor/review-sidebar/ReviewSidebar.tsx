@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { ChevronUp } from "lucide-react";
 import Badge from "@/components/badge/Badge";
 import Banner from "@/components/banner/Banner";
 import Button from "@/components/button/Button";
@@ -7,6 +8,7 @@ import { Card, CardActions, CardBody, CardInset } from "@/components/card/Card";
 import SegmentedControl from "@/components/segmented-control/SegmentedControl";
 import TextArea from "@/components/text-field/TextArea";
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
+import BottomSheet from "../bottom-sheet/BottomSheet";
 import AskAi from "../ask-ai/AskAi";
 import { count } from "../count";
 import { isBlank, partFields } from "../findFlags";
@@ -21,7 +23,18 @@ type FlagActions = {
     onShowPart: (partId: string) => void;
 };
 
+type Sheet = {
+    isPhone: boolean;
+    isOpen: boolean;
+    barRef: Ref<HTMLDivElement>;
+    onOpen: () => void;
+    onClose: () => void;
+};
+
 type ReviewSidebarProps = FlagActions & {
+    sheet: Sheet;
+    openerRef: RefObject<HTMLButtonElement | null>;
+    liveRegion: ReactNode;
     status: string;
     voice: string;
     canAcceptAll: boolean;
@@ -236,6 +249,7 @@ type SidebarTab = "checks" | "ask";
 
 type OverviewProps = Pick<
     ReviewSidebarProps,
+    | "sheet"
     | "status"
     | "voice"
     | "canAcceptAll"
@@ -269,6 +283,7 @@ type OverviewProps = Pick<
 };
 
 function Overview({
+    sheet,
     status,
     voice,
     canAcceptAll,
@@ -336,7 +351,10 @@ function Overview({
 
     return (
         <>
-            <h2 ref={statusRef} tabIndex={-1} className={styles.status}>{status}</h2>
+            <div className={styles.partHeader}>
+                <h2 ref={statusRef} tabIndex={-1} className={styles.status}>{status}</h2>
+                {sheet.isPhone && <Button variant="quiet" onClick={sheet.onClose}>Done</Button>}
+            </div>
             <p className={styles.voice}>{voice}</p>
             {canDiscardAll && (
                 <div className={styles.row}>
@@ -410,6 +428,62 @@ function Overview({
                     Send
                 </Button>
             </footer>
+        </>
+    );
+}
+
+type SheetBarProps = Pick<
+    ReviewSidebarProps,
+    "openerRef" | "flags" | "canAcceptAll" | "canSend" | "sendCheck" | "onAcceptAll" | "onSend"
+> & {
+    isOpen: boolean;
+    onOpen: () => void;
+};
+
+function SheetBar({
+    openerRef,
+    isOpen,
+    onOpen,
+    flags,
+    canAcceptAll,
+    canSend,
+    sendCheck,
+    onAcceptAll,
+    onSend,
+}: SheetBarProps) {
+    function handleAcceptAll() {
+        openerRef.current?.focus();
+        onAcceptAll();
+    }
+
+    return (
+        <>
+            <Button
+                ref={openerRef}
+                variant="quiet"
+                aria-haspopup="dialog"
+                aria-expanded={isOpen}
+                onClick={onOpen}
+            >
+                <span className={styles.barLabel}>
+                    {`Checks (${flags.length})`}
+                    <ChevronUp size="1em" aria-hidden="true" />
+                </span>
+            </Button>
+            {canAcceptAll ? (
+                <Button key="accept" variant="main" onClick={handleAcceptAll}>Accept all</Button>
+            ) : (
+                <Button
+                    key="send"
+                    variant="main"
+                    disabled={!canSend}
+                    loading={sendCheck.status === "running"}
+                    loadingLabel="Checking…"
+                    onClick={onSend}
+                >
+                    Send
+                </Button>
+            )}
         </>
     );
 }
@@ -613,6 +687,9 @@ function PartEditor({
 }
 
 export default function ReviewSidebar({
+    sheet,
+    openerRef,
+    liveRegion,
     summary,
     onBackToEditing,
     parts,
@@ -631,8 +708,38 @@ export default function ReviewSidebar({
     const [tab, setTab] = useState<SidebarTab>("checks");
     const [question, setQuestion] = useState("");
 
+    function handleOpen() {
+        setTab("checks");
+        sheet.onOpen();
+    }
+
+    function handleBarSend() {
+        setTab("checks");
+        rest.onSend();
+    }
+
     return (
-        <aside className={styles.sidebar} aria-label="Review">
+        <BottomSheet
+            label="Review"
+            isPhone={sheet.isPhone}
+            isOpen={sheet.isOpen}
+            barRef={sheet.barRef}
+            liveRegion={liveRegion}
+            onClose={sheet.onClose}
+            bar={!summary && (
+                <SheetBar
+                    openerRef={openerRef}
+                    isOpen={sheet.isOpen}
+                    onOpen={handleOpen}
+                    flags={flags}
+                    canAcceptAll={rest.canAcceptAll}
+                    canSend={rest.canSend}
+                    sendCheck={rest.sendCheck}
+                    onAcceptAll={rest.onAcceptAll}
+                    onSend={handleBarSend}
+                />
+            )}
+        >
             {summary ? (
                 <SentOverview summary={summary} onBackToEditing={onBackToEditing} />
             ) : selectedPart ? (
@@ -661,6 +768,7 @@ export default function ReviewSidebar({
                 />
             ) : (
                 <Overview
+                    sheet={sheet}
                     flags={flags}
                     parts={parts}
                     tab={tab}
@@ -670,6 +778,6 @@ export default function ReviewSidebar({
                     {...rest}
                 />
             )}
-        </aside>
+        </BottomSheet>
     );
 }

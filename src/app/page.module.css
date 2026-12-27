@@ -3,3 +3,11 @@
     line-height: var(--line-height-headline);
     font-weight: var(--font-weight-headline);
 }
+
+@media (pointer: coarse) {
+    .brand {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--control-size);
+    }
+}
