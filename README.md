@@ -92,7 +92,7 @@ flowchart TB
 
 1. The form sends the brief, and any attached text files or images, to `/api/draft`.
 2. The route checks the input and the rate limit. It then builds the system prompt from the shared writing baseline, the rules for the chosen type (newsroom post or story) and the draft instructions.
-3. Claude writes one element per line, each starting with a short tag: `# ` for the headline, `> ` for a quote, and so on.
+3. Claude writes one element per line. Most start with a short tag, such as `# ` for the headline or `> ` for a quote; a plain paragraph has none.
 4. The route passes the text on as it arrives, one JSON event per line. Each event is `text`, `done` or `error`, so the browser can tell a finished draft from a dropped connection.
 5. `parseDraft` turns the tagged lines into parts, and the page fills in as Claude writes.
 6. When the draft ends, every part loads into the reducer as a suggestion. The writer accepts, rejects or edits each one.

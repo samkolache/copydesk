@@ -30,7 +30,7 @@ Click **Write my draft**.
 
 **Do:** Let the draft fill in.
 
-**Say:** "Each line starts with a small tag, like a hash for the headline. That lets me show a line before the next one arrives, which I couldn't do with half a JSON object. The key stays on the server."
+**Say:** "Most lines start with a small tag, like a hash for the headline, and a plain paragraph has none. That lets me show a line before the next one arrives, which I couldn't do with half a JSON object. The key stays on the server."
 
 **If it's slow:** switch to the `/editor` tab and carry on from the next step. The quote there is written, so point to `[PRICE]` instead.
 
@@ -44,13 +44,17 @@ Click **Write my draft**.
 
 **Do:** Click a paragraph, then **Shorten**. When it's ready, compare the two versions and click **Accept**. Click **Undo** to bring the original back.
 
+**In `/editor`:** use the paragraph that starts "Take them out of the case". The opening paragraph says "best", a banned word, so a shorter version that keeps it can't be accepted.
+
 **Say:** "My text doesn't change until I accept. Code checks the suggestion first, and if I edit the paragraph while the AI is working, the suggestion is marked out of date."
+
+**If the suggestion fails a check:** **Accept** stays off, for example when a paragraph is cut to one sentence. Point out that the code check blocked it, or click **Try another**.
 
 **If the AI is down:** skip this step and spend longer on the next one.
 
 ### 3:30 Catch a problem (45 seconds)
 
-**Do:** In the same paragraph, type `We empower people to sleep well.` at the end. Point to the new flag, then click **Use this**. Click **Done**.
+**Do:** In the same paragraph (or click any paragraph if you skipped the last step), type `We empower people to sleep well.` at the end. Point to the new flag, then click **Use this**. Click **Done**.
 
 **Say:** "This check is plain code. It's instant, it's free, and it gives the same answer every time."
 
@@ -62,7 +66,7 @@ Click **Write my draft**.
 
 ### 4:35 Close (25 seconds)
 
-**Say:** "Next is an AI review for things code can't judge, like whether a claim needs proof, and a chat that proposes edits. Both will use this same accept or reject step."
+**Say:** "Next is an AI review for things code can't judge, like whether a claim needs proof, and a chat that proposes edits. With both, a person still decides on every change."
 
 ## Steps to add later
 
