@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Flag, StoryPart } from "./placeholderStory";
-import { canSend, emptyStory, isOutOfDate, openFlags, storyReducer, summarize, type StoryAction, type StoryState } from "./storyReducer";
+import { canMove, canSend, emptyStory, isOutOfDate, openFlags, storyReducer, summarize, type StoryAction, type StoryState } from "./storyReducer";
 
 const parts: StoryPart[] = [
     { id: "headline", kind: "headline", name: "Headline", text: "Meet Northfold Buds" },
@@ -406,5 +406,133 @@ describe("send", () => {
     it("counts a fact that is missing in two places once", () => {
         const next = run(accepted, edit("headline", "text", "Meet [NAME] on [DATE]"));
         expect(summarize(next).toFill).toBe(2);
+    });
+});
+
+describe("add, move and delete", () => {
+    const full: StoryPart[] = [
+        { id: "headline", kind: "headline", name: "Headline", text: "Meet Buds" },
+        { id: "subhead", kind: "subhead", name: "Subhead", text: "All-day sound" },
+        { id: "opening", kind: "opening", name: "Opening paragraph", dateline: "AUSTIN", text: "One. Two." },
+        { id: "fit", kind: "paragraph", name: "Paragraph", text: "The best fit. Two." },
+        { id: "price", kind: "section", name: "Price", heading: "Price", text: "It costs [PRICE]." },
+        { id: "quote", kind: "quote", name: "Quote", text: "We love them", attribution: "Ana" },
+        { id: "about", kind: "about", name: "About", heading: "About", text: "We make things." },
+        { id: "contact", kind: "contact", name: "Contact", heading: "Contact", text: "Press Office" },
+    ];
+    const story: StoryState = { ...emptyStory, parts: full };
+    const ids = (state: StoryState) => state.parts.map((part) => part.id);
+    const undo: StoryAction = { type: "undo" };
+    const add = (kind: "paragraph" | "quote" | "image"): StoryAction => ({ type: "add", kind });
+    const move = (partId: string, direction: "up" | "down"): StoryAction => ({ type: "move", partId, direction });
+    const remove = (partId: string): StoryAction => ({ type: "delete", partId });
+    const select = (partId: string): StoryAction => ({ type: "select", partId });
+    const suggestFor = (partId: string): StoryAction[] => [
+        { type: "chatAsk", question: "Shorter", kind: "newsroom" },
+        { type: "chatDone", edits: [{ partId, newText: "It fits. It stays.", reason: "Shorter." }], skipped: [] },
+    ];
+
+    it.each([
+        [null, "about"],
+        ["fit", "price"],
+        ["price", "quote"],
+        ["headline", "fit"],
+        ["opening", "fit"],
+        ["contact", "about"],
+    ])("with %s selected, adds before %s", (selected, next) => {
+        const state = run({ ...story, selectedPartId: selected }, add("paragraph"));
+        expect(state.parts[ids(state).indexOf("added-1") + 1].id).toBe(next);
+        expect(state.selectedPartId).toBe("added-1");
+    });
+
+    it("adds at the end when there is no About or contact part", () => {
+        expect(ids(run({ ...story, parts: full.slice(0, 4) }, add("image"))).at(-1)).toBe("added-1");
+    });
+
+    it("adds an empty part that is the writer's own, as one undo step", () => {
+        const next = run(story, add("quote"));
+        expect(next.parts[6]).toEqual({ id: "added-1", kind: "quote", name: "Quote", text: "", attribution: "" });
+        expect(next.past).toHaveLength(1);
+        expect(canSend(next)).toBe(true);
+        expect(run(next, undo).parts).toBe(full);
+        expect(run(next, undo).selectedPartId).toBeNull();
+    });
+
+    it("never uses the same id twice, even after undo", () => {
+        const next = run(story, add("paragraph"), ...suggestFor("fit"), undo, add("paragraph"), add("quote"));
+        expect(ids(next).filter((id) => id.startsWith("added"))).toEqual(["added-2", "added-3"]);
+    });
+
+    it("moves a part past a section, as one undo step, and keeps it selected", () => {
+        const next = run(story, select("quote"), move("quote", "up"));
+        expect(ids(next).slice(3, 6)).toEqual(["fit", "quote", "price"]);
+        expect(next.selectedPartId).toBe("quote");
+        expect(run(next, move("quote", "down")).parts).toEqual(full);
+        expect(run(next, undo).parts).toBe(full);
+    });
+
+    it("does nothing at the edges, or for parts that stay where they are", () => {
+        expect(canMove(full, "fit", "down")).toBe(true);
+        for (const action of [
+            move("fit", "up"),
+            move("quote", "down"),
+            move("missing", "up"),
+            ...full.filter(({ id }) => id !== "fit" && id !== "quote").flatMap(({ id }) => [
+                move(id, "up"),
+                move(id, "down"),
+                remove(id),
+            ]),
+        ]) {
+            expect(run(story, action)).toBe(story);
+        }
+    });
+
+    it("keeps an open suggestion usable when its part moves", () => {
+        const next = run(story, ...suggestFor("fit"), move("fit", "down"), { type: "rewriteAccept", partId: "fit" });
+        expect(next.parts[4]).toMatchObject({ id: "fit", text: "It fits. It stays." });
+    });
+
+    it("deletes a part with its flags and open suggestion, so nothing hidden blocks Send", () => {
+        const open = run(story, select("fit"), ...suggestFor("fit"));
+        expect(canSend(open)).toBe(false);
+        const next = run(open, remove("fit"));
+        expect(ids(next)).not.toContain("fit");
+        expect(next.selectedPartId).toBeNull();
+        expect(next.rewrites).toEqual([]);
+        expect(openFlags(next).map((flag) => flag.partId)).toEqual(["price"]);
+        expect(canSend(next)).toBe(true);
+        expect(run(next, undo).parts).toBe(full);
+    });
+
+    it("drops a rewrite that is still being written when its part is deleted", () => {
+        const writing = run(story, { type: "rewriteStart", partId: "fit", task: "shorten", kind: "newsroom" });
+        const next = run(writing, remove("fit"));
+        expect(canSend(next)).toBe(true);
+        expect(run(next, { type: "rewriteText", text: "Late" }, { type: "rewriteDone" })).toBe(next);
+    });
+
+    it("deletes an AI suggestion that was the last one open", () => {
+        const quoteOpen = run({ ...story, parts: [...full.slice(0, 5), { ...full[5], suggestion: "finished" }] });
+        expect(canSend(quoteOpen)).toBe(false);
+        expect(canSend(run(quoteOpen, remove("quote")))).toBe(true);
+    });
+
+    it("keeps a flag kept after its part is deleted and brought back", () => {
+        const kept = run(story, { type: "keep", flagId: "fit:best" });
+        const typing: StoryAction = { type: "edit", partId: "headline", field: "text", value: "Hi" };
+        expect(openFlags(run(kept, remove("fit"), typing, undo, undo))).toEqual(openFlags(kept));
+    });
+
+    it("ignores review findings for a part that was deleted while the AI was reading", () => {
+        const next = run(story, { type: "reviewStart" }, remove("fit"), {
+            type: "reviewDone",
+            findings: [{ partId: "fit", words: "fit", type: "style", why: "is vague." }],
+        });
+        expect(next.review).toEqual({ status: "done", found: 0 });
+    });
+
+    it("leaves an empty headline and subhead when the only part is deleted", () => {
+        const next = run({ ...story, parts: [full[3]] }, remove("fit"));
+        expect(next.parts.map((part) => [part.kind, part.text])).toEqual([["headline", ""], ["subhead", ""]]);
     });
 });

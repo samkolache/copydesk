@@ -2,6 +2,7 @@ import { Fragment, type Ref } from "react";
 import Banner from "@/components/banner/Banner";
 import Button from "@/components/button/Button";
 import type { Flag, StoryPart } from "../placeholderStory";
+import type { AddedKind } from "../storyReducer";
 import { quoteText } from "../quoteText";
 import { wholeWords } from "@/lib/draft/wholeWords";
 import styles from "./StoryCard.module.css";
@@ -20,7 +21,7 @@ type StoryCardProps = {
     canEdit: boolean;
     readMode?: boolean;
     onSelectPart: (partId: string) => void;
-    onAdd: (kind: "paragraph" | "quote" | "image") => void;
+    onAdd: (kind: AddedKind) => void;
 };
 
 const placeholderPattern = /(\[[^\]]+\])/;
@@ -60,6 +61,7 @@ const kindClass: Record<StoryPart["kind"], string> = {
     opening: styles.opening,
     paragraph: styles.paragraph,
     quote: styles.paragraph,
+    image: styles.image,
     section: styles.section,
     about: styles.about,
     contact: styles.contact,
@@ -73,6 +75,10 @@ function isEmpty(part: StoryPart) {
     return !`${part.heading ?? ""}${part.dateline ?? ""}${textOf(part)}`.trim();
 }
 
+function ImageBox() {
+    return <span className={styles.imageBox}>Image placeholder</span>;
+}
+
 function ReadPart({ part }: { part: StoryPart }) {
     const classes = [styles.part, styles.read, kindClass[part.kind]].join(" ");
     const text = textOf(part);
@@ -81,6 +87,7 @@ function ReadPart({ part }: { part: StoryPart }) {
 
     return (
         <div className={classes}>
+            {part.kind === "image" && <ImageBox />}
             {part.heading && <h2 className={styles.partHeading}>{part.heading}</h2>}
             {(text || part.dateline) && <p className={styles.partText}>
                 {part.dateline && <strong className={styles.dateline}>{part.dateline} </strong>}
@@ -88,6 +95,10 @@ function ReadPart({ part }: { part: StoryPart }) {
             </p>}
         </div>
     );
+}
+
+function emptyLabel(part: StoryPart) {
+    return part.kind === "image" ? "Empty caption" : `Empty ${part.name.toLowerCase()}`;
 }
 
 function PartBlock({
@@ -111,12 +122,13 @@ function PartBlock({
     return (
         <button type="button" className={classes} aria-pressed={selected} disabled={!canEdit} onClick={onSelect}>
             {part.suggestion && <span className={styles.hidden}>AI suggestion: </span>}
+            {part.kind === "image" && <ImageBox />}
             {part.heading && <span className={styles.partHeading}><WithFlags text={part.heading} flags={flags} /></span>}
             {(text || part.dateline) && <span className={styles.partText}>
                 {part.dateline && <strong className={styles.dateline}><WithFlags text={part.dateline} flags={flags} /> </strong>}
                 <WithFlags text={text} flags={flags} />
             </span>}
-            {isEmpty(part) && canEdit && <span className={styles.empty}>Empty {part.name.toLowerCase()}</span>}
+            {isEmpty(part) && canEdit && <span className={styles.empty}>{emptyLabel(part)}</span>}
         </button>
     );
 }
@@ -174,9 +186,9 @@ export default function StoryCard({
                     <hr className={styles.endDivider} />
                     <div className={styles.addRow}>
                         <span className={styles.addLabel}>Add</span>
-                        <Button variant="quiet" className={styles.chip} onClick={() => onAdd("paragraph")}>Paragraph</Button>
-                        <Button variant="quiet" className={styles.chip} onClick={() => onAdd("quote")}>Quote</Button>
-                        <Button variant="quiet" className={styles.chip} onClick={() => onAdd("image")}>Image</Button>
+                        <Button variant="quiet" className={styles.chip} disabled={!canEdit} onClick={() => onAdd("paragraph")}>Paragraph</Button>
+                        <Button variant="quiet" className={styles.chip} disabled={!canEdit} onClick={() => onAdd("quote")}>Quote</Button>
+                        <Button variant="quiet" className={styles.chip} disabled={!canEdit} onClick={() => onAdd("image")}>Image</Button>
                     </div>
                 </>
             )}

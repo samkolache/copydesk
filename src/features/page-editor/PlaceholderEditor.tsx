@@ -44,6 +44,9 @@ export default function PlaceholderEditor() {
             onClosePart={() => dispatch({ type: "close" })}
             onAcceptPart={(partId) => dispatch({ type: "accept", partId })}
             onRejectPart={(partId) => dispatch({ type: "reject", partId })}
+            onAddPart={(kind) => dispatch({ type: "add", kind })}
+            onMovePart={(partId, direction) => dispatch({ type: "move", partId, direction })}
+            onDeletePart={(partId) => dispatch({ type: "delete", partId })}
             onUseSuggestion={(flagId) => dispatch({ type: "useSuggestion", flagId })}
             onKeepFlag={(flagId) => dispatch({ type: "keep", flagId })}
             onAcceptAll={handleAcceptAll}

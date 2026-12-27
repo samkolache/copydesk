@@ -131,6 +131,21 @@
     margin-top: var(--space-12);
 }
 
+.image {
+    margin-top: var(--space-24);
+}
+
+.imageBox {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 3 / 2;
+    margin-bottom: var(--space-8);
+    border-radius: var(--radius-inset);
+    background-color: var(--color-fill);
+    font-size: var(--font-size-subhead);
+    line-height: var(--line-height-subhead);
+}
+
 .section {
     margin-top: var(--space-24);
 }
@@ -169,7 +184,9 @@
     font-weight: var(--font-weight-headline);
 }
 
-.contact .partText {
+.contact .partText,
+.image .partText,
+.image .empty {
     color: var(--color-text-quiet);
     font-size: var(--font-size-subhead);
     line-height: var(--line-height-subhead);
@@ -220,7 +237,7 @@
     font-size: var(--font-size-subhead);
 }
 
-.addRow .chip:hover {
+.addRow .chip:hover:not(:disabled) {
     background-color: var(--color-fill-hover);
 }
 

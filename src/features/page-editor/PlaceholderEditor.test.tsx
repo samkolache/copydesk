@@ -62,7 +62,7 @@ const press = (name: string) => fireEvent.click(sidebar().getByRole("button", { 
 
 it("accepts everything, updates the messages, and undoes it", () => {
     render(<PlaceholderEditor />);
-    expect(sidebar().getByRole("button", { name: "Undo" })).toBeDisabled();
+    expect(sidebar().getByRole("button", { name: "Undo" })).toHaveAttribute("aria-disabled", "true");
     expect(sidebar().getByRole("button", { name: "Send" })).toBeDisabled();
 
     press("Accept all");
@@ -177,7 +177,7 @@ it("shows the finished story after Send, and goes back to editing", () => {
     expect(banner).toHaveFocus();
     expect(partButtons()).toHaveLength(count);
     expect(partButtons()[3]).toHaveTextContent("light, at 4 grams each,");
-    expect(sidebar().getByRole("button", { name: "Undo" })).toBeEnabled();
+    expect(sidebar().getByRole("button", { name: "Undo" })).toHaveAttribute("aria-disabled", "false");
 });
 
 it("disables Send when the headline is empty and leaves other empty parts out of the sent story", () => {

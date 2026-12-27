@@ -129,7 +129,7 @@ The **Ask AI** tab sends the question, the current story and the conversation so
 - **Same suggestions:** each edit becomes a suggestion through the same code as **Rewrite with AI**, so **Accept**, **Reject**, **Undo**, the code checks and the out-of-date check all work the same way. **Send** stays off while one is open.
 - **History:** the browser keeps the conversation in the story reducer. The next request also tells Claude whether each edit was accepted.
 
-The chat can only change the text of a part that's already there. It can't add, move or delete parts.
+The chat can only change the text of a part that's already there. It can't add, move or delete parts. The writer does that herself, with the **Add** buttons under the story and the buttons in each part's editor.
 
 ### Checks
 
@@ -176,7 +176,7 @@ Tests sit next to the code they cover. The most important ones are for the reduc
 ## Not built yet
 
 - Saving pages. A refresh loses your work and the chat, and the pages on the start screen are samples.
-- Adding, moving and deleting parts
+- Uploading images. **Image** adds a placeholder box with a caption.
 - Starting from a blank page with **I'll write it**
 - Separate editor and legal approval steps. **Send** shows the final story, but doesn't send it to anyone.
 

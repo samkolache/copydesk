@@ -23,3 +23,9 @@ it("sends nothing for an empty or missing part", () => {
     expect(toPartRequest([{ ...parts[0], text: " " }], "headline", "rewrite", "story")).toBeNull();
     expect(toPartRequest(parts, "missing", "rewrite", "story")).toBeNull();
 });
+
+it("labels an image caption in the context and leaves empty parts out", () => {
+    const image: StoryPart = { id: "added-1", kind: "image", name: "Image", text: "The case." };
+    const empty: StoryPart = { id: "added-2", kind: "image", name: "Image", text: "" };
+    expect(toPartRequest([image, empty, parts[0]], "headline", "rewrite", "story")?.before).toBe("Image caption: The case.");
+});

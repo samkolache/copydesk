@@ -11,7 +11,7 @@ import AskAi from "../ask-ai/AskAi";
 import { partFields } from "../findFlags";
 import type { Flag, FlagType, StoryPart } from "../placeholderStory";
 import RewriteSuggestion from "../rewrite-suggestion/RewriteSuggestion";
-import type { Exchange, PartField, Review, Rewrite, StorySummary } from "../storyReducer";
+import { canMove, isMovable, type Exchange, type MoveDirection, type PartField, type Review, type Rewrite, type StorySummary } from "../storyReducer";
 import styles from "./ReviewSidebar.module.css";
 
 type FlagActions = {
@@ -35,6 +35,8 @@ type ReviewSidebarProps = FlagActions & {
     onClosePart: () => void;
     onAcceptPart: (partId: string) => void;
     onRejectPart: (partId: string) => void;
+    onMovePart: (partId: string, direction: MoveDirection) => void;
+    onDeletePart: (partId: string) => void;
     onAcceptAll: () => void;
     onDiscardAll: () => void;
     onUndo: () => void;
@@ -282,7 +284,14 @@ function Overview({
                 />
             )}
             <footer className={styles.footer}>
-                <Button variant="quiet" disabled={!canUndo} onClick={onUndo}>Undo</Button>
+                <Button
+                    variant="quiet"
+                    className={styles.footerAction}
+                    aria-disabled={!canUndo}
+                    onClick={() => canUndo && onUndo()}
+                >
+                    Undo
+                </Button>
                 <Button variant="main" disabled={!canSend} onClick={onSend}>Send</Button>
             </footer>
         </>
@@ -320,6 +329,7 @@ function fieldLabel(field: PartField, kind: StoryPart["kind"]) {
     if (field === "dateline") return "Dateline";
     if (field === "heading") return "Heading";
     if (field === "attribution") return "Who said it";
+    if (kind === "image") return "Caption";
     return kind === "quote" ? "Quote" : "Text";
 }
 
@@ -331,6 +341,10 @@ type PartEditorProps = FlagActions & {
     canUndo: boolean;
     onAccept: () => void;
     onReject: () => void;
+    canMoveUp: boolean;
+    canMoveDown: boolean;
+    onMove: (direction: MoveDirection) => void;
+    onDelete: () => void;
     onUndo: () => void;
     rewrite: Rewrite | null;
     onRewrite: (task: RewriteTask) => void;
@@ -347,6 +361,10 @@ function PartEditor({
     canUndo,
     onAccept,
     onReject,
+    canMoveUp,
+    canMoveDown,
+    onMove,
+    onDelete,
     onUndo,
     onUseSuggestion,
     onKeepFlag,
@@ -453,13 +471,36 @@ function PartEditor({
                 onShowPart={onShowPart}
             />
             <footer className={styles.footer}>
+                {isMovable(part) && (
+                    <div className={styles.row}>
+                        <Button
+                            variant="quiet"
+                            className={styles.footerAction}
+                            aria-disabled={!canMoveUp}
+                            onClick={() => canMoveUp && onMove("up")}
+                        >
+                            Move up
+                        </Button>
+                        <Button
+                            variant="quiet"
+                            className={styles.footerAction}
+                            aria-disabled={!canMoveDown}
+                            onClick={() => canMoveDown && onMove("down")}
+                        >
+                            Move down
+                        </Button>
+                    </div>
+                )}
                 <div className={styles.row}>
-                    <Button variant="quiet" onClick={() => console.log("move up", part.id)}>Move up</Button>
-                    <Button variant="quiet" onClick={() => console.log("move down", part.id)}>Move down</Button>
-                </div>
-                <div className={styles.row}>
-                    <Button variant="quiet" disabled={!canUndo} onClick={onUndo}>Undo</Button>
-                    <Button variant="secondary" onClick={() => console.log("delete", part.id)}>Delete</Button>
+                    <Button
+                        variant="quiet"
+                        className={styles.footerAction}
+                        aria-disabled={!canUndo}
+                        onClick={() => canUndo && onUndo()}
+                    >
+                        Undo
+                    </Button>
+                    {isMovable(part) && <Button variant="secondary" onClick={onDelete}>Delete</Button>}
                 </div>
             </footer>
         </>
@@ -476,6 +517,8 @@ export default function ReviewSidebar({
     onClosePart,
     onAcceptPart,
     onRejectPart,
+    onMovePart,
+    onDeletePart,
     onRewrite,
     onStopRewrite,
     ...rest
@@ -497,6 +540,10 @@ export default function ReviewSidebar({
                     canUndo={rest.canUndo}
                     onAccept={() => onAcceptPart(selectedPart.id)}
                     onReject={() => onRejectPart(selectedPart.id)}
+                    canMoveUp={canMove(parts, selectedPart.id, "up")}
+                    canMoveDown={canMove(parts, selectedPart.id, "down")}
+                    onMove={(direction) => onMovePart(selectedPart.id, direction)}
+                    onDelete={() => onDeletePart(selectedPart.id)}
                     onUndo={rest.onUndo}
                     onUseSuggestion={rest.onUseSuggestion}
                     onKeepFlag={rest.onKeepFlag}

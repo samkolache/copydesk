@@ -5,7 +5,7 @@ import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import { sentBanner } from "./draftMessages";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
-import { hasFinishedSuggestions, hasSuggestions, hasWords, type Exchange, type PartField, type Review, type Rewrite, type StorySummary } from "./storyReducer";
+import { hasFinishedSuggestions, hasSuggestions, hasWords, type AddedKind, type Exchange, type MoveDirection, type PartField, type Review, type Rewrite, type StorySummary } from "./storyReducer";
 import StoryCard from "./story-card/StoryCard";
 import styles from "./EditorScreen.module.css";
 
@@ -28,6 +28,9 @@ type EditorScreenProps = {
     onClosePart: () => void;
     onAcceptPart: (partId: string) => void;
     onRejectPart: (partId: string) => void;
+    onAddPart: (kind: AddedKind) => void;
+    onMovePart: (partId: string, direction: MoveDirection) => void;
+    onDeletePart: (partId: string) => void;
     onUseSuggestion: (flagId: string) => void;
     onKeepFlag: (flagId: string) => void;
     onAcceptAll: () => void;
@@ -66,6 +69,9 @@ export default function EditorScreen({
     onClosePart,
     onAcceptPart,
     onRejectPart,
+    onAddPart,
+    onMovePart,
+    onDeletePart,
     onUseSuggestion,
     onKeepFlag,
     onAcceptAll,
@@ -117,6 +123,24 @@ export default function EditorScreen({
         onRejectPart(partId);
     }
 
+    function focusPartAbove(index: number) {
+        const buttons = stageRef.current?.querySelectorAll<HTMLButtonElement>("[aria-pressed]");
+        buttons?.[Math.max(index - 1, 0)]?.focus();
+    }
+
+    function handleDelete(partId: string) {
+        const index = parts.findIndex((part) => part.id === partId);
+        flushSync(() => onDeletePart(partId));
+        focusPartAbove(index);
+    }
+
+    function handleUndo() {
+        const index = parts.findIndex((part) => part.id === selectedPartId);
+        flushSync(onUndo);
+        const partClosed = index !== -1 && !stageRef.current?.querySelector('[aria-pressed="true"]');
+        if (partClosed) focusPartAbove(index);
+    }
+
     function handleShow(partId: string) {
         if (partId !== selectedPartId) flushSync(() => onSelectPart(partId));
         stageRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
@@ -147,7 +171,7 @@ export default function EditorScreen({
                     selectedPartId={selectedPartId}
                     canEdit={canEdit}
                     onSelectPart={handleSelect}
-                    onAdd={(kind) => console.log("add", kind)}
+                    onAdd={onAddPart}
                 />
             </div>
             <ReviewSidebar
@@ -165,12 +189,14 @@ export default function EditorScreen({
                 onClosePart={handleClose}
                 onAcceptPart={handleAccept}
                 onRejectPart={handleReject}
+                onMovePart={onMovePart}
+                onDeletePart={handleDelete}
                 onUseSuggestion={onUseSuggestion}
                 onKeepFlag={onKeepFlag}
                 onShowPart={handleShow}
                 onAcceptAll={onAcceptAll}
                 onDiscardAll={onDiscardAll}
-                onUndo={onUndo}
+                onUndo={handleUndo}
                 onSend={handleSend}
                 onBackToEditing={handleBackToEditing}
                 review={review}

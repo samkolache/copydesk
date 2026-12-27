@@ -29,3 +29,14 @@ it("keeps bullet lists, but blocks empty, extra or tagged text", () => {
     expect(check(paragraph, "One. Two.\n\nThree. Four.")).toEqual(["The AI wrote more than one part."]);
     expect(check(paragraph, "# Headline")).toHaveLength(1);
 });
+
+it("allows a short caption for an image the writer added, and still checks its words", () => {
+    const image: StoryPart = { id: "i", kind: "image", name: "Image", text: "" };
+    expect(check(image, "The case next to a phone.")).toEqual([]);
+    expect(check(image, "The best case.")[0]).toContain('"best" in the image caption');
+});
+
+it("checks text for an empty paragraph like any other paragraph", () => {
+    expect(check({ ...paragraph, text: "" }, "One thing. Two things.")).toEqual([]);
+    expect(check({ ...paragraph, text: "" }, "One thing.")).toHaveLength(1);
+});

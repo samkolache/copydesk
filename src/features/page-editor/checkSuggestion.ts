@@ -18,12 +18,14 @@ function toCheckedParts(lines: Part[], part: StoryPart): Part[] {
         if (part.kind === "headline" || part.kind === "subhead" || part.kind === "quote") {
             return { type: part.kind, text };
         }
+        if (part.kind === "image") return { type: "caption", text };
         return { ...line, text };
     });
     return part.kind === "quote" ? [...checked, { type: "attribution", text: "" }] : checked;
 }
 
 export function checkSuggestion(source: StoryPart, text: string, kind: DraftKind): string[] {
+    const allowedIn = source.kind === "image" ? "story" : kind;
     const before = toLines(source.text);
     const after = toLines(text);
 
@@ -33,11 +35,11 @@ export function checkSuggestion(source: StoryPart, text: string, kind: DraftKind
         return ["The AI added formatting that doesn’t belong here."];
     }
 
-    const lengthAlreadyOff = checkParts(toCheckedParts(before, source), kind).some(
+    const lengthAlreadyOff = checkParts(toCheckedParts(before, source), allowedIn).some(
         (check) => check.rule === paragraphRule && !check.passed,
     );
 
-    return checkParts(toCheckedParts(after, source), kind)
+    return checkParts(toCheckedParts(after, source), allowedIn)
         .filter((check) => !check.passed && !(check.rule === paragraphRule && lengthAlreadyOff))
         .map((check) => `${check.rule}: ${check.problems.join(", ")}`);
 }

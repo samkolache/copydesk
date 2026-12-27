@@ -30,6 +30,6 @@ They were written for whole pages. Here, don't review, don't return findings, do
 
 - Return only the new text for the part. No label, no notes, no alternatives.
 - Plain text only. No tags, markdown or quotation marks around the text.
-- A headline, subhead, quote or paragraph is one line. A paragraph has 2 or 3 sentences, unless the original has only one.
+- A headline, subhead, quote, image caption or paragraph is one line. A paragraph has 2 or 3 sentences, unless the original has only one.
 - If the part is a list with `• ` at the start of each line, keep that format.
 - Leave out the heading, the dateline and who said a quote. They are shown separately.

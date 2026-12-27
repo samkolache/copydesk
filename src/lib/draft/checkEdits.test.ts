@@ -38,3 +38,8 @@ it("allows a long part to stay long", () => {
     const long = [{ ...parts[0], text: "a".repeat(200) }];
     expect(checkEdits([edit("headline", "b".repeat(190))], long).edits).toHaveLength(1);
 });
+
+it("keeps an edit that fills in an empty part", () => {
+    const empty: ReviewPart[] = [{ id: "added-1", type: "image", text: "" }];
+    expect(checkEdits([edit("added-1", "The case.")], empty).edits).toHaveLength(1);
+});
