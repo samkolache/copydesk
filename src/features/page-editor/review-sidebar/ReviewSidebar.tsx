@@ -10,7 +10,7 @@ import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import { partFields } from "../findFlags";
 import type { Flag, FlagType, StoryPart } from "../placeholderStory";
 import RewriteSuggestion from "../rewrite-suggestion/RewriteSuggestion";
-import type { PartField, Rewrite, StorySummary } from "../storyReducer";
+import type { PartField, Review, Rewrite, StorySummary } from "../storyReducer";
 import styles from "./ReviewSidebar.module.css";
 
 type FlagActions = {
@@ -38,6 +38,9 @@ type ReviewSidebarProps = FlagActions & {
     onUndo: () => void;
     onSend: () => void;
     onBackToEditing: () => void;
+    review: Review;
+    canReview: boolean;
+    onReview: () => void;
     rewrite: Rewrite | null;
     onRewrite: (partId: string, task: RewriteTask) => void;
     onStopRewrite: () => void;
@@ -58,7 +61,10 @@ function FlagCard({ flag, onUseSuggestion, onKeepFlag, onShowPart }: FlagActions
     return (
         <Card>
             <CardBody className={styles.flagBody}>
-                <Badge type={badge.type}>{badge.words}</Badge>
+                <div className={styles.row}>
+                    <Badge type={badge.type}>{badge.words}</Badge>
+                    {flag.source === "ai" && <Badge type="draft">AI</Badge>}
+                </div>
                 <p className={styles.flagWhy}>
                     <strong>{flag.words.startsWith("[") ? flag.words : `“${flag.words}”`}</strong> {flag.why}
                 </p>
@@ -98,6 +104,44 @@ function FlagList({ flags, intro, ...actions }: FlagActions & { flags: Flag[]; i
     );
 }
 
+function reviewMessage(review: Review) {
+    switch (review.status) {
+        case "idle":
+            return null;
+        case "running":
+            return { variant: "primary", text: "AI is reviewing your story..." } as const;
+        case "error":
+            return { variant: "error", text: review.message } as const;
+        case "done":
+            if (review.found === 0) return { variant: "success", text: "AI review finished. Nothing new to check." } as const;
+            return {
+                variant: "primary",
+                text: `AI review finished. It found ${count(review.found, "thing", "things")} to check, marked AI.`,
+            } as const;
+    }
+}
+
+function ReviewRequest({ review, canReview, onReview }: Pick<ReviewSidebarProps, "review" | "canReview" | "onReview">) {
+    const message = reviewMessage(review);
+
+    return (
+        <>
+            <div className={styles.row}>
+                <Button
+                    variant="secondary"
+                    disabled={!canReview}
+                    loading={review.status === "running"}
+                    loadingLabel="Reviewing…"
+                    onClick={onReview}
+                >
+                    Review with AI
+                </Button>
+            </div>
+            {message && <Banner variant={message.variant}>{message.text}</Banner>}
+        </>
+    );
+}
+
 type OverviewProps = Pick<
     ReviewSidebarProps,
     | "status"
@@ -111,6 +155,9 @@ type OverviewProps = Pick<
     | "onDiscardAll"
     | "onUndo"
     | "onSend"
+    | "review"
+    | "canReview"
+    | "onReview"
     | keyof FlagActions
 >;
 
@@ -126,6 +173,9 @@ function Overview({
     onDiscardAll,
     onUndo,
     onSend,
+    review,
+    canReview,
+    onReview,
     onUseSuggestion,
     onKeepFlag,
     onShowPart,
@@ -176,13 +226,16 @@ function Overview({
                 onChange={setTab}
             />
             {tab === "checks" ? (
-                <FlagList
-                    flags={flags}
-                    intro="Fix these before you send it."
-                    onUseSuggestion={handleUse}
-                    onKeepFlag={handleKeep}
-                    onShowPart={onShowPart}
-                />
+                <>
+                    <ReviewRequest review={review} canReview={canReview} onReview={onReview} />
+                    <FlagList
+                        flags={flags}
+                        intro="Fix these before you send it."
+                        onUseSuggestion={handleUse}
+                        onKeepFlag={handleKeep}
+                        onShowPart={onShowPart}
+                    />
+                </>
             ) : (
                 <p className={styles.quiet}>Ask AI about this draft. Coming soon.</p>
             )}

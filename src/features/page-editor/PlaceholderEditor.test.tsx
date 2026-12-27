@@ -8,6 +8,8 @@ vi.stubGlobal("ResizeObserver", class {
     disconnect() {}
 });
 
+vi.stubGlobal("fetch", () => new Promise(() => {}));
+
 const card = () => within(screen.getByRole("article"));
 const sidebar = () => within(screen.getByRole("complementary", { name: "Review" }));
 const partButtons = () => card().getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));

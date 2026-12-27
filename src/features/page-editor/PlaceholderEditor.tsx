@@ -4,6 +4,7 @@ import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { placeholderStory } from "./placeholderStory";
 import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize } from "./storyReducer";
+import { useReview } from "./useReview";
 import { useRewrite } from "./useRewrite";
 
 const { kindLabel, date, voice, parts, flags } = placeholderStory;
@@ -14,7 +15,13 @@ export default function PlaceholderEditor() {
         storyReducer(emptyStory, { type: "load", parts, flags, cutOff: false }),
     );
     const { askForRewrite, stopRewrite } = useRewrite(story, dispatch, "newsroom");
+    const { askForReview } = useReview(story, dispatch, "newsroom");
     const messages = hasSuggestions(story.parts) ? aiDraft : yourDraft;
+
+    function handleAcceptAll() {
+        dispatch({ type: "acceptAll" });
+        askForReview();
+    }
 
     return (
         <EditorScreen
@@ -37,11 +44,13 @@ export default function PlaceholderEditor() {
             onRejectPart={(partId) => dispatch({ type: "reject", partId })}
             onUseSuggestion={(flagId) => dispatch({ type: "useSuggestion", flagId })}
             onKeepFlag={(flagId) => dispatch({ type: "keep", flagId })}
-            onAcceptAll={() => dispatch({ type: "acceptAll" })}
+            onAcceptAll={handleAcceptAll}
             onDiscardAll={() => dispatch({ type: "discardAll" })}
             onUndo={() => dispatch({ type: "undo" })}
             onSend={() => dispatch({ type: "send" })}
             onBackToEditing={() => dispatch({ type: "backToEditing" })}
+            review={story.review}
+            onReview={askForReview}
             rewrite={story.rewrite}
             onRewrite={askForRewrite}
             onStopRewrite={stopRewrite}

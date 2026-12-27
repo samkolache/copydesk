@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-type RouteName = "draft" | "rewrite";
+type RouteName = "draft" | "rewrite" | "review";
 
 export function logRequest(route: RouteName, message: Anthropic.Message | undefined, outcome?: "stopped" | "failed") {
     console.log("AI request", {

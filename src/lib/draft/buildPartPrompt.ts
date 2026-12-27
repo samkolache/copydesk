@@ -3,7 +3,7 @@ import type { DraftKind, DraftPrompt, WritingFiles } from "./buildPrompt";
 export const rewriteTasks = ["rewrite", "shorten"] as const;
 export type RewriteTask = (typeof rewriteTasks)[number];
 
-const partLabels = {
+export const partLabels = {
     headline: "headline",
     subhead: "subhead",
     opening: "opening paragraph",
@@ -48,7 +48,7 @@ export function readPartRequest(data: unknown): PartRequest | null {
     return { kind, task, part: { type: type as RewritePartType, text }, before, after };
 }
 
-function safeText(text: string) {
+export function safeText(text: string) {
     return text.replace(/<(\/?(?:before|part|after|task)\b[^>]*)>/gi, "[$1]");
 }
 
