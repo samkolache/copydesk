@@ -16,7 +16,7 @@ export default function PlaceholderEditor() {
         storyReducer(emptyStory, { type: "load", parts, flags, cutOff: false }),
     );
     const { askForRewrite, stopRewrite } = useRewrite(story, dispatch, "newsroom");
-    const { askForReview } = useReview(story, dispatch, "newsroom");
+    const { askForReview, askToSend } = useReview(story, dispatch, "newsroom");
     const { ask, stopAnswer } = useChat(story, dispatch, "newsroom");
     const messages = hasSuggestions(story.parts) ? aiDraft : yourDraft;
 
@@ -47,11 +47,11 @@ export default function PlaceholderEditor() {
             onAcceptAll={() => dispatch({ type: "acceptAll" })}
             onDiscardAll={() => dispatch({ type: "discardAll" })}
             onUndo={() => dispatch({ type: "undo" })}
-            onSend={() => dispatch({ type: "send" })}
+            onSend={askToSend}
             onBackToEditing={() => dispatch({ type: "backToEditing" })}
             review={story.review}
             unreviewed={unreviewedParts(story)}
-            isSendReminderOpen={story.sendReminder === "open"}
+            sendCheck={story.sendCheck}
             onReview={askForReview}
             rewrites={story.rewrites}
             onRewrite={askForRewrite}

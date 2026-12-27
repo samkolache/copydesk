@@ -137,15 +137,17 @@ it("sends an empty new part to the chat, leaves it out of the review, and both r
     expect(chat).toMatchObject({ parts: expect.arrayContaining([{ id: "added-1", type: "image", text: "" }]) });
 });
 
-it("leaves an empty new part out of the sent story, and shows an image that has a caption", () => {
+it("leaves an empty new part out of the sent story, and shows an image that has a caption", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ findings: [] }));
     render(<PlaceholderEditor />);
-    press("Accept all");
+    press("Discard all");
+    fireEvent.click(partButtons()[0]);
+    type("Text", "My headline");
     add("Paragraph");
     add("Image");
     type("Caption", "The case next to a phone");
     press("Done");
-    press("Send");
-    press("Send anyway");
+    await act(async () => press("Send"));
     expect(card().queryByText(/^Empty/)).toBeNull();
     expect(card().getByText("Image placeholder")).toBeInTheDocument();
     expect(card().getByText("The case next to a phone")).toBeInTheDocument();

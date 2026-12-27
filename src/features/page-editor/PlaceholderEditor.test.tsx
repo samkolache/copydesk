@@ -1,5 +1,5 @@
-import { expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import PlaceholderEditor from "./PlaceholderEditor";
 import { placeholderStory } from "./placeholderStory";
 
@@ -8,7 +8,12 @@ vi.stubGlobal("ResizeObserver", class {
     disconnect() {}
 });
 
-vi.stubGlobal("fetch", () => new Promise(() => {}));
+const fetchMock = vi.fn<typeof fetch>();
+
+beforeEach(() => {
+    fetchMock.mockReset().mockImplementation(async () => Response.json({ findings: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+});
 
 const card = () => within(screen.getByRole("article"));
 const sidebar = () => within(screen.getByRole("complementary", { name: "Review" }));
@@ -149,12 +154,24 @@ it("selects the part and scrolls to it with Show me, and leaves it selected", ()
     expect(scrolled).toEqual([partButtons()[3], partButtons()[3]]);
 });
 
-it("shows the finished story after Send, and goes back to editing", () => {
+function fillIn(index: number, label: string) {
+    fireEvent.click(partButtons()[index]);
+    const field = sidebar().getByLabelText<HTMLTextAreaElement>(label);
+    fireEvent.change(field, { target: { value: field.value.replace(/\[(\w+)\]/g, "$1") } });
+    press("Done");
+}
+
+it("shows the finished story after Send, and goes back to editing", async () => {
     render(<PlaceholderEditor />);
     press("Accept all");
     const count = partButtons().length;
-    fireEvent.click(flagCard("super lightweight").getByRole("button", { name: "Use this" }));
-    press("Send");
+    for (const claim of ["battery life", "outside noise", "super lightweight"]) {
+        fireEvent.click(flagCard(claim).getByRole("button", { name: "Use this" }));
+    }
+    fillIn(2, "Text");
+    fillIn(5, "Who said it");
+    fillIn(6, "Text");
+    await act(async () => press("Send"));
 
     const banner = card().getByRole("status");
     expect(banner).toHaveTextContent("Sent. Your story is ready to publish.");
@@ -162,14 +179,13 @@ it("shows the finished story after Send, and goes back to editing", () => {
     expect(card().queryAllByRole("button")).toEqual([]);
     expect(screen.getByRole("article").querySelector("mark")).toBeNull();
     expect(card().getByRole("heading", { level: 1 })).toHaveTextContent("Northfold introduces Northfold Buds");
-    expect(card().getByText(/starting \[DATE\] for \[PRICE\]/)).toBeInTheDocument();
+    expect(card().getByText(/starting DATE for PRICE/)).toBeInTheDocument();
 
     expect(sidebar().getAllByRole("listitem").map((item) => item.textContent)).toEqual([
         "9 AI suggestions accepted",
-        "0 parts edited by you",
-        "1 flag fixed",
+        "3 parts edited by you",
+        "3 flags fixed",
     ]);
-    expect(sidebar().getByRole("status")).toHaveTextContent("4 facts still need filling in");
     expect(sidebar().getAllByRole("button")).toHaveLength(1);
 
     press("Back to editing");
@@ -180,15 +196,14 @@ it("shows the finished story after Send, and goes back to editing", () => {
     expect(sidebar().getByRole("button", { name: "Undo" })).toHaveAttribute("aria-disabled", "false");
 });
 
-it("disables Send when the headline is empty and leaves other empty parts out of the sent story", () => {
+it("disables Send when the headline is empty and leaves other empty parts out of the sent story", async () => {
     render(<PlaceholderEditor />);
     press("Discard all");
     expect(sidebar().getByRole("button", { name: "Send" })).toBeDisabled();
     fireEvent.click(partButtons()[0]);
     fireEvent.change(sidebar().getByRole("textbox"), { target: { value: "My headline" } });
     press("Done");
-    press("Send");
-    press("Send anyway");
+    await act(async () => press("Send"));
     expect(card().getByRole("heading", { level: 1 })).toHaveTextContent("My headline");
     expect(card().queryByText("Empty subhead")).toBeNull();
     expect(sidebar().queryAllByRole("status")).toEqual([]);

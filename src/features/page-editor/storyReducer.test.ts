@@ -334,8 +334,9 @@ describe("chat", () => {
 
     it("can't be sent while a chat suggestion is open, and sending stops an answer", () => {
         expect(canSend(ready)).toBe(false);
-        expect(run(ready, { type: "send" })).toBe(ready);
-        const sent = run(accepted, ask, { type: "send" });
+        expect(run(ready, { type: "sendStart" })).toBe(ready);
+        const named: StoryAction = { type: "edit", partId: "quote", field: "attribution", value: "Ana" };
+        const sent = run(accepted, named, ask, { type: "sendStart" }, { type: "sendDone", findings: [] });
         expect(sent.sent).toBe(true);
         expect(last(sent)?.status).toBe("stopped");
         expect(run(sent, suggest("quote", "Hi"))).toBe(sent);
@@ -343,7 +344,8 @@ describe("chat", () => {
 });
 
 describe("send", () => {
-    const send: StoryAction = { type: "send" };
+    const start: StoryAction = { type: "sendStart" };
+    const done = (...findings: Finding[]): StoryAction => ({ type: "sendDone", findings });
     const accepted = run(suggested, { type: "acceptAll" });
     const edit = (partId: string, field: "text" | "attribution", value: string): StoryAction => ({
         type: "edit",
@@ -367,7 +369,7 @@ describe("send", () => {
         ];
         for (const state of states) {
             expect(canSend(state)).toBe(false);
-            expect(run(state, send)).toBe(state);
+            expect(run(state, start)).toBe(state);
         }
     });
 
@@ -378,10 +380,80 @@ describe("send", () => {
         expect(canSend(run(writing, { type: "rewriteDone" }, { type: "rewriteReject", partId: "quote" }))).toBe(true);
     });
 
-    it("goes back to editing with nothing lost", () => {
-        const sent = run(accepted, send);
-        expect(sent.sent).toBe(true);
-        expect(run(sent, { type: "backToEditing" })).toEqual(accepted);
+    const filled = run(accepted, edit("quote", "attribution", "Ana"));
+    const claim: Finding = { partId: "quote", words: "love them", type: "legal", why: "may need proof." };
+    const flagged = run(filled, start, done(claim));
+    const words = (state: StoryState) => openFlags(state).map((flag) => flag.words);
+
+    it("sends a clean story, and goes back to editing with nothing lost", () => {
+        const sent = run(filled, start, done());
+        expect(sent).toMatchObject({ sent: true, sendCheck: { status: "idle" } });
+        expect(run(sent, { type: "backToEditing" }).parts).toBe(filled.parts);
+    });
+
+    it("blocks on a blank, even when the AI finds nothing, and a blank can't be kept", () => {
+        const kept = run(accepted, { type: "keep", flagId: "name" });
+        expect(kept).toBe(accepted);
+        const blocked = run(kept, start, done());
+        expect(blocked).toMatchObject({ sent: false, sendCheck: { status: "blocked" } });
+        expect(words(blocked)).toEqual(["[NAME]"]);
+    });
+
+    it("blocks on a finding until the writer keeps it, even if the next check finds it again", () => {
+        expect(flagged).toMatchObject({ sent: false, sendCheck: { status: "blocked" } });
+        expect(words(flagged)).toEqual(["love them"]);
+        const kept = run(flagged, { type: "keep", flagId: "quote:love them" });
+        expect(run(kept, start, done(claim)).sent).toBe(true);
+    });
+
+    it("keeps blocking on an open finding that the next check doesn't mention", () => {
+        expect(run(flagged, start, done()).sent).toBe(false);
+    });
+
+    it("doesn't send when the check fails, and can try again", () => {
+        const failed = run(filled, start, { type: "sendError", message: "No" });
+        expect(failed).toMatchObject({ sent: false, sendCheck: { status: "error", message: "No" } });
+        expect(run(failed, start, done()).sent).toBe(true);
+    });
+
+    it("locks the story while the check runs, and ignores a late answer", () => {
+        const checking = run(filled, start);
+        for (const action of [
+            start,
+            edit("headline", "text", "Mine"),
+            { type: "undo" },
+            { type: "add", kind: "quote" },
+            { type: "reviewStart" },
+        ] satisfies StoryAction[]) {
+            expect(run(checking, action)).toBe(checking);
+        }
+        expect(run(checking, { type: "clear" }, done())).toBe(emptyStory);
+        expect(run(filled, done())).toBe(filled);
+    });
+
+    it("stops a review that is still running", () => {
+        expect(run(filled, { type: "reviewStart" }, start).review).toEqual({ status: "idle" });
+    });
+
+    it.each([
+        ["an edit", [edit("quote", "text", "We love them all")]],
+        ["a rewrite", [
+            { type: "rewriteStart", partId: "quote", task: "rewrite", kind: "newsroom" },
+            { type: "rewriteText", text: "We still love them" },
+            { type: "rewriteDone" },
+            { type: "rewriteAccept", partId: "quote" },
+        ]],
+    ] satisfies [string, StoryAction[]][])("drops a part's open AI flags after %s, and undo brings them back", (_, actions) => {
+        const next = run(flagged, ...actions);
+        expect(words(next)).toEqual([]);
+        expect(summarize(next).fixed).toBe(0);
+        expect(words(run(next, { type: "undo" }))).toEqual(["love them"]);
+    });
+
+    it("keeps AI flags on other parts, and flags the writer kept, after an edit", () => {
+        expect(words(run(flagged, edit("headline", "text", "Mine")))).toEqual(["love them"]);
+        const kept = run(flagged, { type: "keep", flagId: "quote:love them" }, edit("quote", "text", "We love them all"));
+        expect(run(kept, start, done(claim)).sent).toBe(true);
     });
 
     it("counts accepted suggestions, including rewrites, and takes undone ones back out", () => {
@@ -391,22 +463,22 @@ describe("send", () => {
         expect(summarize(run(next, { type: "undo" }, { type: "undo" })).accepted).toBe(0);
     });
 
-    it("counts each edited part once, and flags as fixed only when their words are gone", () => {
-        expect(summarize(accepted)).toEqual({ accepted: 2, edited: 0, fixed: 0, toFill: 1 });
-        const kept = run(accepted, { type: "keep", flagId: "name" });
-        expect(summarize(kept)).toMatchObject({ fixed: 0, toFill: 1 });
-        const fixed = run(accepted, edit("quote", "text", "Good"), edit("quote", "attribution", "Ana"));
-        expect(summarize(fixed)).toEqual({ accepted: 2, edited: 1, fixed: 1, toFill: 0 });
+    it("counts each edited part once, and only flags the writer dealt with", () => {
+        expect(summarize(accepted)).toEqual({ accepted: 2, edited: 0, fixed: 0 });
+        const typedOver = run(accepted, edit("quote", "text", "Good"), edit("quote", "attribution", "Ana"));
+        expect(summarize(typedOver)).toEqual({ accepted: 2, edited: 1, fixed: 0 });
+
+        const wordy = run(accepted, edit("headline", "text", "The best buds empower people"));
+        const kept = run(wordy, { type: "keep", flagId: "headline:best" });
+        const used = run(kept, { type: "useSuggestion", flagId: "headline:empower" });
+        expect(summarize(kept).fixed).toBe(1);
+        expect(summarize(used).fixed).toBe(2);
+        expect(summarize(run(used, { type: "undo" })).fixed).toBe(1);
     });
 
     it("doesn't count flags in a rejected part as fixed", () => {
         const next = run(suggested, { type: "reject", partId: "quote" }, { type: "acceptAll" });
-        expect(summarize(next)).toEqual({ accepted: 1, edited: 0, fixed: 0, toFill: 0 });
-    });
-
-    it("counts a fact that is missing in two places once", () => {
-        const next = run(accepted, edit("headline", "text", "Meet [NAME] on [DATE]"));
-        expect(summarize(next).toFill).toBe(2);
+        expect(summarize(next)).toEqual({ accepted: 1, edited: 0, fixed: 0 });
     });
 });
 
@@ -587,7 +659,6 @@ describe("tidying the draft", () => {
 describe("reviewing the writer's changes", () => {
     const type = (value: string, partId = "headline"): StoryAction => ({ type: "edit", partId, field: "text", value });
     const undo: StoryAction = { type: "undo" };
-    const send: StoryAction = { type: "send" };
     const accepted = run(suggested, { type: "acceptAll" });
     const changed = (state: StoryState) => unreviewedParts(state).map((part) => part.id);
     const reviewed = (state: StoryState) => run(state, { type: "reviewStart" }, { type: "reviewDone", findings: [] });
@@ -631,18 +702,5 @@ describe("reviewing the writer's changes", () => {
         expect(changed(run(edited, { type: "reviewStart" }, { type: "reviewError", message: "No" }))).toEqual(["headline"]);
         const during = run(edited, { type: "reviewStart" }, type("Newer"), { type: "reviewDone", findings: [] });
         expect(changed(during)).toEqual(["headline"]);
-    });
-
-    it("reminds once before Send, then sends", () => {
-        const reminded = run(accepted, type("Mine"), send);
-        expect(reminded).toMatchObject({ sent: false, sendReminder: "open" });
-        expect(run(reminded, send).sent).toBe(true);
-        expect(run(reminded, type("Mine again"), send).sent).toBe(true);
-    });
-
-    it("doesn't remind without changes, and can remind again after a review", () => {
-        expect(run(accepted, send).sent).toBe(true);
-        const again = run(reviewed(run(accepted, type("Mine"), send)), type("Newer"), send);
-        expect(again).toMatchObject({ sent: false, sendReminder: "open" });
     });
 });

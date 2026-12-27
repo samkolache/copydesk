@@ -31,7 +31,7 @@ You need Node 20.9 or later and an API key for the Claude API.
 | Page | What it does |
 |---|---|
 | [localhost:3000](http://localhost:3000) | Start screen. Fill in a brief and AI writes a draft. |
-| [localhost:3000/editor](http://localhost:3000/editor) | The editor with a sample story. It calls the AI only if you click **Review with AI**, **Rewrite with AI** or **Shorten**, or use the **Ask AI** tab. |
+| [localhost:3000/editor](http://localhost:3000/editor) | The editor with a sample story. It calls the AI only if you click **Review with AI**, **Rewrite with AI** or **Shorten**, **Send**, or use the **Ask AI** tab. |
 
 ## Folder layout
 
@@ -73,7 +73,7 @@ flowchart TB
     form -->|"POST /api/draft"| limit
     story -->|"POST /api/rewrite"| limit
     tidy -->|"POST /api/review<br/>new draft and brief"| limit
-    story -->|"POST /api/review<br/>on a click"| limit
+    story -->|"POST /api/review<br/>Review with AI, and Send"| limit
     chat -->|"POST /api/chat"| limit
     limit --> prompt
     skills --> prompt
@@ -130,15 +130,25 @@ The **Checks** tab groups what's left: **Fill in**, **Confirm**, and **Reword** 
 
 ### AI review
 
-**Review with AI** in the **Checks** tab sends the story to `/api/review`. Nothing else starts a review, and **Accept all** only accepts.
+**Review with AI** in the **Checks** tab sends the story to `/api/review`. **Accept all** only accepts. It never starts a review.
 
 - **Structured output:** the request includes a JSON schema, so Claude answers with a list of findings instead of prose. Each one has the part, the exact words, a type (legal, brand or style), a reason and sometimes a suggestion.
 - **Validation:** `checkReview` checks the answer on the server. If the JSON can't be read, the whole review fails with an error. A finding is dropped if its words aren't in that part.
 - **Same cards:** findings join the flags from the code checks, with an **AI** label. `mergeFindings` skips any that repeat a flag already there.
 
-A review never changes the story, and it doesn't block **Send**.
+A review never changes the story. When a part's text changes, by typing or by accepting AI text, its open AI flags are dropped, because they were about the old words. **Undo** brings them back.
 
-**Reminders:** the reducer remembers the text that came from the AI or was in the last review. Any other text counts as the writer's change, so **Checks** can say "You've changed 1 paragraph since the last review". Undoing a change takes it out of the count, and AI text accepted as it is never counts. Pressing **Send** with unreviewed changes reminds her once, with **Review first** and **Send anyway**.
+**What's changed:** the reducer remembers the text that came from the AI or was in the last review. Any other text counts as the writer's change, so **Checks** can say "You've changed 1 paragraph since the last review". Undoing a change takes it out of the count, and AI text accepted as it is never counts.
+
+### The final check on Send
+
+The writer may have added or removed things since the last review, so **Send** sends the whole story to `/api/review` once more. It uses the same route, schema and flag cards as **Review with AI**. The story is locked and the button says "Checking…" until the answer arrives. Then the reducer adds the findings to the code checks and decides:
+
+- **Anything open:** the story isn't sent. **Checks** says "Fix these before you send" and lists what's left.
+- **Nothing open:** the story is sent.
+- **The check failed:** the story isn't sent, and **Checks** shows the error with **Try again**.
+
+An unfilled `[blank]` always blocks, so its card has no **Keep mine**. Any other flag can be kept, and a kept flag doesn't block. The summary counts a flag as fixed only if she clicked **Use this** or **Keep mine**.
 
 ### Ask AI chat and tool use
 
@@ -157,7 +167,7 @@ The checks are plain code, so they don't cost an AI call. `findFlags` runs again
 
 ### Keeping it safe and cheap
 
-- **Rate limits:** each visitor can ask for 5 drafts, 10 rewrites, 5 reviews and 10 chat questions a minute. Cleaning up a draft counts as a review. The count is kept in memory, so each server instance has its own.
+- **Rate limits:** each visitor can ask for 5 drafts, 10 rewrites, 5 reviews and 10 chat questions a minute. Cleaning up a draft and the final check on **Send** both count as reviews. The count is kept in memory, so each server instance has its own.
 - **Size limits:** the brief (product name and details together) can be at most 50,000 characters, both for a draft and for its cleanup. Both routes use `maxBriefLength` in `readBrief.ts`, and check it before calling the AI. The story in a review request can be at most 50,000 characters. In the chat, a question can be at most 1,000 characters and the story 50,000. The browser sends the latest 20 exchanges, up to 40,000 characters, and the server turns away anything bigger.
 - **Prompt caching:** the system prompt is marked for caching, because the skill files are long and rarely change.
 - **Logs:** the server logs token counts, stop reasons and error types. It never logs the copy, the brief, the chat or the key.
@@ -201,7 +211,6 @@ Tests sit next to the code they cover. The most important ones are for the reduc
 
 - Saving pages. A refresh loses your work and the chat, and the pages on the start screen are samples.
 - Uploading images. **Image** adds a placeholder box with a caption.
-- Starting from a blank page with **I'll write it**
 - Separate editor and legal approval steps. **Send** shows the final story, but doesn't send it to anyone.
 
 ## Demo

@@ -104,34 +104,114 @@ it("shows how much has changed since the last review, until a review or an undo 
     press("Review with AI");
     await answer(Response.json({ findings: [] }));
     expect(sidebar().queryByText(reminder)).toBeNull();
-    press("Send");
-    expect(within(article()).getByRole("status")).toHaveTextContent("Sent.");
 });
 
-it("moves focus to the Send reminder, and sends anyway", () => {
+function startCleanStory() {
     render(<PlaceholderEditor />);
-    press("Accept all");
-    editFirstParagraph("Mine now.");
-    press("Send");
-    const banner = sidebar().getByText(/You can review first/);
-    expect(banner).toHaveFocus();
-    expect(banner).toHaveAttribute("role", "status");
-    expect(button("Send")).toBeEnabled();
-    press("Send anyway");
-    expect(within(article()).getByRole("status")).toHaveFocus();
-});
+    press("Discard all");
+    fireEvent.click(within(article()).getByText("Empty headline"));
+    fireEvent.change(sidebar().getByLabelText("Text"), { target: { value: "Meet Northfold Buds" } });
+    press("Done");
+}
+const listed = () => sidebar().getAllByRole("listitem").map((item) => item.textContent);
 
-it("reviews first from the Send reminder, and opens Checks", () => {
-    render(<PlaceholderEditor />);
-    press("Accept all");
-    editFirstParagraph("Mine now.");
+it("checks a clean story once, locked, then sends it", async () => {
+    startCleanStory();
     fireEvent.click(sidebar().getByRole("radio", { name: "Ask AI" }));
     press("Send");
-    press("Review first");
+    const send = sidebar().getByRole("button", { name: /Checking…/ });
+    expect(send).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(send);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(sidebar().getByRole("status")).toHaveTextContent("AI is reviewing your story...");
-    expect(sidebar().getByRole("heading", { level: 2 })).toHaveFocus();
-    expect(sidebar().queryByRole("button", { name: "Send anyway" })).toBeNull();
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/review");
+    expect(within(article()).getByRole("button", { name: "Meet Northfold Buds" })).toBeDisabled();
+    expect(button("Undo")).toHaveAttribute("aria-disabled", "true");
+    expect(article()).not.toHaveTextContent("Sent.");
+
+    await answer(Response.json({ findings: [] }));
+    const banner = within(article()).getByRole("status");
+    expect(banner).toHaveTextContent("Sent. Your story is ready to publish.");
+    expect(banner).toHaveFocus();
+});
+
+it("blocks Send on blanks and lists them in Checks, with no way to keep them", async () => {
+    render(<PlaceholderEditor />);
+    press("Accept all");
+    fireEvent.click(sidebar().getByRole("radio", { name: "Ask AI" }));
+    press("Send");
+    await answer(Response.json({ findings: [] }));
+    expect(sidebar().getByText("Fix these before you send.")).toHaveFocus();
+    expect(article()).not.toHaveTextContent("Sent.");
+    const blanks = within(sidebar().getByRole("region", { name: "Fill in" }));
+    for (const blank of ["[DATE]", "[PRICE]", "[NAME]", "[TITLE]"]) {
+        expect(blanks.getAllByText(blank).length).toBeGreaterThan(0);
+    }
+    expect(blanks.queryByRole("button", { name: "Keep mine" })).toBeNull();
+});
+
+it("blocks Send on a new claim, and Show me opens its part", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    startCleanStory();
+    fireEvent.click(within(article()).getByRole("button", { name: "Paragraph" }));
+    fireEvent.change(sidebar().getByLabelText("Text"), { target: { value: "It is the best ring ever made." } });
+    press("Done");
+    press("Send");
+    await answer(
+        Response.json({
+            findings: [{ partId: "added-1", words: "the best ring ever made", type: "legal", why: "may need proof." }],
+        }),
+    );
+    expect(sidebar().getByText("Fix these before you send.")).toBeInTheDocument();
+    expect(listed()).toHaveLength(1);
+    expect(listed()[0]).toContain("the best ring ever made");
+    press("Show me");
+    expect(sidebar().getByLabelText("Text")).toHaveValue("It is the best ring ever made.");
+
+    press("Keep mine");
+    press("Done");
+    expect(sidebar().queryByText("Fix these before you send.")).toBeNull();
+    press("Send");
+    await answer(Response.json({ findings: [] }));
+    expect(article()).toHaveTextContent("Sent.");
+    expect(listed()).toContain("1 flag fixed");
+});
+
+it.each([
+    ["an API error", () => answer(Response.json({ error: "The AI is busy." }, { status: 502 })), "The AI is busy."],
+    ["a dropped connection", () => answer(Promise.reject(new Error("dropped")) as never), "The connection dropped"],
+])("sends nothing after %s, and can try again", async (_, fail, message) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    startCleanStory();
+    press("Send");
+    await fail();
+    const alert = sidebar().getByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    expect(alert).toHaveFocus();
+    expect(article()).not.toHaveTextContent("Sent.");
+
+    press("Try again");
+    await answer(Response.json({ findings: [] }));
+    expect(article()).toHaveTextContent("Sent.");
+});
+
+it.each([
+    [
+        "a finding",
+        () => Response.json({ findings: [{ partId: "headline", words: "Northfold Buds", type: "legal", why: "may need proof." }] }),
+        "Fix these before you send.",
+    ],
+    ["an error", () => Response.json({ error: "The AI is busy." }, { status: 502 }), "Your story wasn’t sent. The AI is busy."],
+])("shows and focuses the final check's Banner on the Ask AI tab after %s", async (_, response, message) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    startCleanStory();
+    press("Send");
+    fireEvent.click(sidebar().getByRole("radio", { name: "Ask AI" }));
+    await answer(response());
+    expect(sidebar().getByRole("radio", { name: "Ask AI" })).toBeChecked();
+    const banner = sidebar().getByText(message);
+    expect(banner).toBeVisible();
+    expect(banner).toHaveFocus();
+    expect(article()).not.toHaveTextContent("Sent.");
 });
 
 it("groups the checks by what the writer has to do", () => {

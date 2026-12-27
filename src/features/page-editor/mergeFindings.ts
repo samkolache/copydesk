@@ -12,10 +12,15 @@ function sameProblem(finding: Finding, flag: Flag, fromCode: boolean) {
     return insideFlag || (aroundFlag && !fromCode);
 }
 
-export function mergeFindings({ parts, draftFlags, keptFlagIds }: Story, findings: Finding[], source: Flag["source"] = "ai") {
+export function mergeFindings(
+    { parts, draftFlags, keptFlagIds }: Story,
+    findings: Finding[],
+    source: Flag["source"] = "ai",
+    keepOpen = false,
+) {
     const onPage = new Set(findFlags(parts, draftFlags).map((flag) => flag.id));
     const flags = draftFlags.filter(
-        (flag) => flag.source !== "ai" || keptFlagIds.includes(flag.id) || !onPage.has(flag.id),
+        (flag) => keepOpen || flag.source !== "ai" || keptFlagIds.includes(flag.id) || !onPage.has(flag.id),
     );
     let found = 0;
 

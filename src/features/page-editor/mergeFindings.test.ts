@@ -43,3 +43,9 @@ it("replaces old open findings, but remembers kept and fixed ones", () => {
     expect(next.flags.map((flag) => flag.words)).toEqual(["fast", "cheap"]);
     expect(next.found).toBe(0);
 });
+
+it("keeps old open findings when asked to", () => {
+    const old: Flag = { ...finding("super"), id: "a:super", source: "ai" };
+    const story = { parts: [part("A super fast lamp")], draftFlags: [old], keptFlagIds: [] };
+    expect(mergeFindings(story, [finding("fast")], "ai", true).flags.map((flag) => flag.words)).toEqual(["super", "fast"]);
+});
