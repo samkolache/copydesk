@@ -104,3 +104,45 @@ it("discards everything to an empty headline and subhead, and undoes it", () => 
     press("Undo");
     expect(partButtons()).toHaveLength(count);
 });
+
+const flagCard = (words: string) =>
+    within(sidebar().getAllByRole("listitem").find((item) => item.textContent?.includes(words))!);
+const checksCount = () => Number(sidebar().getByText(/^Checks \(/).textContent?.match(/\d+/)?.[0]);
+
+it("uses a suggestion, updates the count and highlight, and undoes it", () => {
+    render(<PlaceholderEditor />);
+    const count = checksCount();
+    const claim = "blocks out 100% of outside noise";
+    expect(card().getByText(claim).tagName).toBe("MARK");
+
+    fireEvent.click(flagCard(claim).getByRole("button", { name: "Use this" }));
+    expect(partButtons()[3]).toHaveTextContent("Noise cancellation quiets the noise around you, so");
+    expect(checksCount()).toBe(count - 1);
+    expect(sidebar().getByRole("heading", { level: 2 })).toHaveFocus();
+
+    press("Undo");
+    expect(card().getByText(claim).tagName).toBe("MARK");
+    expect(checksCount()).toBe(count);
+});
+
+it("hides a flag and its highlight with Keep mine", () => {
+    render(<PlaceholderEditor />);
+    const count = checksCount();
+    fireEvent.click(flagCard("super lightweight").getByRole("button", { name: "Keep mine" }));
+    expect(checksCount()).toBe(count - 1);
+    expect(partButtons()[3]).toHaveTextContent("super lightweight");
+    expect(card().queryByText("super lightweight")).toBeNull();
+});
+
+it("selects the part and scrolls to it with Show me, and leaves it selected", () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function () {
+        scrolled.push(this);
+    };
+    render(<PlaceholderEditor />);
+    const show = () => fireEvent.click(flagCard("super lightweight").getByRole("button", { name: "Show me" }));
+    show();
+    show();
+    expect(partButtons()[3]).toHaveAttribute("aria-pressed", "true");
+    expect(scrolled).toEqual([partButtons()[3], partButtons()[3]]);
+});

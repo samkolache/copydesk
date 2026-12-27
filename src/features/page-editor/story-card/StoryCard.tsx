@@ -3,6 +3,7 @@ import Banner from "@/components/banner/Banner";
 import Button from "@/components/button/Button";
 import type { Flag, StoryPart } from "../placeholderStory";
 import { quoteText } from "../quoteText";
+import { wholeWords } from "../wholeWords";
 import styles from "./StoryCard.module.css";
 
 type BannerVariant = "primary" | "success" | "warning" | "error";
@@ -33,18 +34,20 @@ function WithPlaceholders({ text }: { text: string }) {
 }
 
 function WithFlags({ text, flags }: { text: string; flags: Flag[] }) {
-    const marked = flags.filter((flag) => flag.type !== "toFill" && text.includes(flag.words));
+    const marked = flags.filter((flag) => flag.type !== "toFill" && wholeWords(flag.words).test(text));
     if (marked.length === 0) return <WithPlaceholders text={text} />;
 
     const [flag, ...rest] = marked;
-    const [before, ...after] = text.split(flag.words);
     const flagClass = flag.type === "legal" ? styles.legal : styles.brand;
 
     return (
         <>
-            <WithFlags text={before} flags={rest} />
-            <mark className={flagClass}>{flag.words}</mark>
-            <WithFlags text={after.join(flag.words)} flags={rest} />
+            {text.split(wholeWords(flag.words)).map((piece, index) => (
+                <Fragment key={index}>
+                    {index > 0 && <mark className={flagClass}>{flag.words}</mark>}
+                    <WithFlags text={piece} flags={rest} />
+                </Fragment>
+            ))}
         </>
     );
 }
@@ -82,9 +85,9 @@ function PartBlock({
     return (
         <button type="button" className={classes} aria-pressed={selected} disabled={!canEdit} onClick={onSelect}>
             {part.suggestion && <span className={styles.hidden}>AI suggestion: </span>}
-            {part.heading && <span className={styles.partHeading}>{part.heading}</span>}
+            {part.heading && <span className={styles.partHeading}><WithFlags text={part.heading} flags={flags} /></span>}
             {(text || part.dateline) && <span className={styles.partText}>
-                {part.dateline && <strong className={styles.dateline}>{part.dateline} </strong>}
+                {part.dateline && <strong className={styles.dateline}><WithFlags text={part.dateline} flags={flags} /> </strong>}
                 <WithFlags text={text} flags={flags} />
             </span>}
             {isEmpty && canEdit && <span className={styles.empty}>Empty {part.name.toLowerCase()}</span>}

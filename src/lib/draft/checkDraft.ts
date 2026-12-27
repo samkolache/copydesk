@@ -19,12 +19,20 @@ const notAllowed: Record<DraftKind, PartType[]> = {
 };
 
 const bannedWords = [
-    { word: "empower", pattern: /\bempower/i },
-    { word: "democratize", pattern: /\bdemocrati[sz]/i },
-    { word: "underserved", pattern: /\bunderserved\b/i },
-    { word: "best", pattern: /\bbest\b/i },
-    { word: "click here", pattern: /\bclick here\b/i },
-];
+    { word: "empower", pattern: /\bempower\w*/gi },
+    { word: "democratize", pattern: /\bdemocrati[sz]\w*/gi },
+    { word: "underserved", pattern: /\bunderserved\b/gi },
+    { word: "best", pattern: /\bbest\b/gi },
+    { word: "click here", pattern: /\bclick here\b/gi },
+] as const;
+
+export type BannedWord = (typeof bannedWords)[number]["word"];
+
+export function findBannedWords(text: string): { word: BannedWord; found: string }[] {
+    return bannedWords.flatMap(({ word, pattern }) =>
+        Array.from(new Set(text.match(pattern)), (found) => ({ word, found })),
+    );
+}
 
 const partNames: Record<PartType, string> = {
     headline: "headline",
@@ -75,9 +83,10 @@ export function checkDraft(parts: Part[], kind: DraftKind): Check[] {
         });
 
     const bannedHits = parts.flatMap((part) =>
-        bannedWords
-            .filter(({ pattern }) => pattern.test(part.text))
-            .map(({ word }) => `"${word}" in the ${partNames[part.type]}`),
+        Array.from(
+            new Set(findBannedWords(part.text).map(({ word }) => word)),
+            (word) => `"${word}" in the ${partNames[part.type]}`,
+        ),
     );
 
     const quotesWithoutWho = parts.filter(

@@ -126,7 +126,6 @@ export const placeholderStory = {
             type: "toFill",
             words: "[NAME]",
             why: "still needs a real person before this goes to review.",
-            suggestion: "the name and title of the person quoted",
         },
     ] satisfies Flag[],
 };

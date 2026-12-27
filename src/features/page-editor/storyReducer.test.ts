@@ -7,7 +7,7 @@ const parts: StoryPart[] = [
     { id: "quote", kind: "quote", name: "Quote", text: "We love them", attribution: "[NAME]" },
 ];
 const flags: Flag[] = [{ id: "name", partId: "quote", type: "toFill", words: "[NAME]", why: "needs a name." }];
-const loaded: StoryState = { parts, flags, selectedPartId: null, past: [], typingIn: null };
+const loaded: StoryState = { parts, draftFlags: flags, keptFlagIds: [], selectedPartId: null, past: [], typingIn: null };
 const suggested = storyReducer(emptyStory, { type: "load", parts, flags, cutOff: false });
 
 const run = (state: StoryState, ...actions: StoryAction[]) => actions.reduce(storyReducer, state);
@@ -146,5 +146,56 @@ describe("openFlags", () => {
         expect(openFlags(loaded)).toEqual(flags);
         const next = storyReducer(loaded, { type: "edit", partId: "quote", field: "attribution", value: "Ana" });
         expect(openFlags(next)).toEqual([]);
+    });
+});
+
+describe("live checks", () => {
+    const type = (value: string): StoryAction => ({ type: "edit", partId: "headline", field: "text", value });
+    const headlineFlags = (state: StoryState) => openFlags(state).filter((flag) => flag.partId === "headline");
+    const words = (state: StoryState) => headlineFlags(state).map((flag) => flag.words);
+
+    it("shows a flag when a banned word is typed and drops it when it is fixed", () => {
+        const typed = run(loaded, type("The best buds"));
+        expect(headlineFlags(typed)).toMatchObject([{ type: "legal", words: "best" }]);
+        expect(words(run(typed, type("The new buds")))).toEqual([]);
+    });
+
+    it("hides a kept flag while other words change, until its own words change", () => {
+        const typed = run(loaded, type("The best buds"));
+        const kept = run(typed, { type: "keep", flagId: headlineFlags(typed)[0].id });
+        expect(words(kept)).toEqual([]);
+        expect(words(run(kept, type("The best buds yet")))).toEqual([]);
+        expect(words(run(kept, type("The bes buds"), type("The best buds")))).toEqual(["best"]);
+    });
+
+    it("keeps a flag in one part without hiding the same words in another", () => {
+        const both = run(loaded, type("The best"), { type: "edit", partId: "quote", field: "text", value: "The best" });
+        const kept = run(both, { type: "keep", flagId: headlineFlags(both)[0].id });
+        expect(openFlags(kept).map((flag) => [flag.partId, flag.words])).toEqual([
+            ["quote", "[NAME]"],
+            ["quote", "best"],
+        ]);
+    });
+
+    it("swaps in the suggestion as one undo step", () => {
+        const typed = run(loaded, type("It empowers people"));
+        const used = run(typed, { type: "useSuggestion", flagId: headlineFlags(typed)[0].id });
+        expect(used.parts[0].text).toBe("It helps people");
+        expect(words(used)).toEqual([]);
+        expect(run(used, { type: "undo" }).parts).toEqual(typed.parts);
+    });
+
+    it("swaps whole words only, leaving longer words alone and still flagged", () => {
+        const typed = run(loaded, type("We democratize sound. It democratizes music."));
+        const flag = headlineFlags(typed).find((found) => found.words === "democratize")!;
+        const used = run(typed, { type: "useSuggestion", flagId: flag.id });
+        expect(used.parts[0].text).toBe("We open up sound. It democratizes music.");
+        expect(words(used)).toEqual(["democratizes"]);
+    });
+
+    it("ignores flags that are gone or have no suggestion", () => {
+        expect(run(loaded, { type: "useSuggestion", flagId: "name" })).toBe(loaded);
+        expect(run(loaded, { type: "useSuggestion", flagId: "missing" })).toBe(loaded);
+        expect(run(loaded, { type: "keep", flagId: "missing" })).toBe(loaded);
     });
 });
