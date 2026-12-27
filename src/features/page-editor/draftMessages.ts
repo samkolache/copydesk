@@ -11,5 +11,10 @@ export const yourDraft = {
         variant: "primary",
         text: "This is your draft. Click any part to edit it.",
     },
-    status: "Your draft. Send it for review when it’s ready.",
+    status: "Your draft. Send it when it’s ready.",
+} as const;
+
+export const sentBanner = {
+    variant: "success",
+    text: "Sent. Your story is ready to publish.",
 } as const;

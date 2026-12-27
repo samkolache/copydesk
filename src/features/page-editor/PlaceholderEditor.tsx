@@ -3,7 +3,7 @@ import { useReducer } from "react";
 import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { placeholderStory } from "./placeholderStory";
-import { emptyStory, hasSuggestions, openFlags, storyReducer } from "./storyReducer";
+import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize } from "./storyReducer";
 import { useRewrite } from "./useRewrite";
 
 const { kindLabel, date, voice, parts, flags } = placeholderStory;
@@ -25,6 +25,8 @@ export default function PlaceholderEditor() {
             voice={voice}
             canEdit
             canUndo={story.past.length > 0}
+            canSend={canSend(story)}
+            summary={story.sent ? summarize(story) : null}
             parts={story.parts}
             flags={openFlags(story)}
             selectedPartId={story.selectedPartId}
@@ -38,6 +40,8 @@ export default function PlaceholderEditor() {
             onAcceptAll={() => dispatch({ type: "acceptAll" })}
             onDiscardAll={() => dispatch({ type: "discardAll" })}
             onUndo={() => dispatch({ type: "undo" })}
+            onSend={() => dispatch({ type: "send" })}
+            onBackToEditing={() => dispatch({ type: "backToEditing" })}
             rewrite={story.rewrite}
             onRewrite={askForRewrite}
             onStopRewrite={stopRewrite}

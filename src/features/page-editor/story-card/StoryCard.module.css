@@ -62,6 +62,16 @@
     background-color: var(--color-inset);
 }
 
+.read {
+    margin-bottom: 0;
+    cursor: auto;
+    white-space: pre-line;
+}
+
+.read > * {
+    margin: 0;
+}
+
 .suggestion::before {
     content: "";
     position: absolute;

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Badge from "@/components/badge/Badge";
+import Banner from "@/components/banner/Banner";
 import Button from "@/components/button/Button";
 import { Card, CardActions, CardBody, CardInset } from "@/components/card/Card";
 import SegmentedControl from "@/components/segmented-control/SegmentedControl";
@@ -9,7 +10,7 @@ import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import { partFields } from "../findFlags";
 import type { Flag, FlagType, StoryPart } from "../placeholderStory";
 import RewriteSuggestion from "../rewrite-suggestion/RewriteSuggestion";
-import type { PartField, Rewrite } from "../storyReducer";
+import type { PartField, Rewrite, StorySummary } from "../storyReducer";
 import styles from "./ReviewSidebar.module.css";
 
 type FlagActions = {
@@ -25,6 +26,7 @@ type ReviewSidebarProps = FlagActions & {
     canDiscardAll: boolean;
     canUndo: boolean;
     canSend: boolean;
+    summary: StorySummary | null;
     flags: Flag[];
     selectedPart: StoryPart | null;
     onEditPart: (partId: string, field: PartField, value: string) => void;
@@ -34,6 +36,8 @@ type ReviewSidebarProps = FlagActions & {
     onAcceptAll: () => void;
     onDiscardAll: () => void;
     onUndo: () => void;
+    onSend: () => void;
+    onBackToEditing: () => void;
     rewrite: Rewrite | null;
     onRewrite: (partId: string, task: RewriteTask) => void;
     onStopRewrite: () => void;
@@ -106,6 +110,7 @@ type OverviewProps = Pick<
     | "onAcceptAll"
     | "onDiscardAll"
     | "onUndo"
+    | "onSend"
     | keyof FlagActions
 >;
 
@@ -120,6 +125,7 @@ function Overview({
     onAcceptAll,
     onDiscardAll,
     onUndo,
+    onSend,
     onUseSuggestion,
     onKeepFlag,
     onShowPart,
@@ -172,7 +178,7 @@ function Overview({
             {tab === "checks" ? (
                 <FlagList
                     flags={flags}
-                    intro="Fix these before you send it for review."
+                    intro="Fix these before you send it."
                     onUseSuggestion={handleUse}
                     onKeepFlag={handleKeep}
                     onShowPart={onShowPart}
@@ -182,8 +188,35 @@ function Overview({
             )}
             <footer className={styles.footer}>
                 <Button variant="quiet" disabled={!canUndo} onClick={onUndo}>Undo</Button>
-                <Button variant="main" disabled={!canSend} onClick={() => console.log("send for review")}>Send for review</Button>
+                <Button variant="main" disabled={!canSend} onClick={onSend}>Send</Button>
             </footer>
+        </>
+    );
+}
+
+function count(amount: number, one: string, many: string) {
+    return `${amount} ${amount === 1 ? one : many}`;
+}
+
+function SentOverview({ summary, onBackToEditing }: { summary: StorySummary; onBackToEditing: () => void }) {
+    const { accepted, edited, fixed, toFill } = summary;
+
+    return (
+        <>
+            <h2 className={styles.status}>Summary</h2>
+            <ul className={styles.summary}>
+                <li>{count(accepted, "AI suggestion accepted", "AI suggestions accepted")}</li>
+                <li>{count(edited, "part edited by you", "parts edited by you")}</li>
+                <li>{count(fixed, "flag fixed", "flags fixed")}</li>
+            </ul>
+            {toFill > 0 && (
+                <Banner variant="warning">
+                    {count(toFill, "fact still needs filling in", "facts still need filling in")}
+                </Banner>
+            )}
+            <div className={styles.row}>
+                <Button variant="secondary" onClick={onBackToEditing}>Back to editing</Button>
+            </div>
         </>
     );
 }
@@ -338,6 +371,8 @@ function PartEditor({
 }
 
 export default function ReviewSidebar({
+    summary,
+    onBackToEditing,
     selectedPart,
     flags,
     onEditPart,
@@ -353,7 +388,9 @@ export default function ReviewSidebar({
 }: ReviewSidebarProps) {
     return (
         <aside className={styles.sidebar} aria-label="Review">
-            {selectedPart ? (
+            {summary ? (
+                <SentOverview summary={summary} onBackToEditing={onBackToEditing} />
+            ) : selectedPart ? (
                 <PartEditor
                     key={selectedPart.id}
                     part={selectedPart}

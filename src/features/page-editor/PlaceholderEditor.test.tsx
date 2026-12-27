@@ -61,7 +61,7 @@ const press = (name: string) => fireEvent.click(sidebar().getByRole("button", { 
 it("accepts everything, updates the messages, and undoes it", () => {
     render(<PlaceholderEditor />);
     expect(sidebar().getByRole("button", { name: "Undo" })).toBeDisabled();
-    expect(sidebar().getByRole("button", { name: "Send for review" })).toBeDisabled();
+    expect(sidebar().getByRole("button", { name: "Send" })).toBeDisabled();
 
     press("Accept all");
     expect(card().getByRole("status")).toHaveTextContent("This is your draft.");
@@ -69,12 +69,12 @@ it("accepts everything, updates the messages, and undoes it", () => {
     expect(status).toHaveTextContent("Your draft.");
     expect(status).toHaveFocus();
     expect(sidebar().queryByRole("button", { name: "Discard all" })).toBeNull();
-    expect(sidebar().getByRole("button", { name: "Send for review" })).toBeEnabled();
+    expect(sidebar().getByRole("button", { name: "Send" })).toBeEnabled();
 
     press("Undo");
     expect(card().getByRole("status")).toHaveTextContent("This is an AI draft.");
     expect(sidebar().getByRole("button", { name: "Accept all" })).toBeInTheDocument();
-    expect(sidebar().getByRole("button", { name: "Send for review" })).toBeDisabled();
+    expect(sidebar().getByRole("button", { name: "Send" })).toBeDisabled();
 });
 
 it("accepts one part, rejects another, and keeps focus on the card", () => {
@@ -90,7 +90,7 @@ it("accepts one part, rejects another, and keeps focus on the card", () => {
     press("Reject");
     expect(partButtons()).toHaveLength(count - 1);
     expect(next).toHaveFocus();
-    expect(sidebar().getByRole("button", { name: "Send for review" })).toBeDisabled();
+    expect(sidebar().getByRole("button", { name: "Send" })).toBeDisabled();
 
     press("Undo");
     expect(partButtons()).toHaveLength(count);
@@ -145,4 +145,48 @@ it("selects the part and scrolls to it with Show me, and leaves it selected", ()
     show();
     expect(partButtons()[3]).toHaveAttribute("aria-pressed", "true");
     expect(scrolled).toEqual([partButtons()[3], partButtons()[3]]);
+});
+
+it("shows the finished story after Send, and goes back to editing", () => {
+    render(<PlaceholderEditor />);
+    press("Accept all");
+    const count = partButtons().length;
+    fireEvent.click(flagCard("super lightweight").getByRole("button", { name: "Use this" }));
+    press("Send");
+
+    const banner = card().getByRole("status");
+    expect(banner).toHaveTextContent("Sent. Your story is ready to publish.");
+    expect(banner).toHaveFocus();
+    expect(card().queryAllByRole("button")).toEqual([]);
+    expect(screen.getByRole("article").querySelector("mark")).toBeNull();
+    expect(card().getByRole("heading", { level: 1 })).toHaveTextContent("Northfold introduces Northfold Buds");
+    expect(card().getByText(/starting \[DATE\] for \[PRICE\]/)).toBeInTheDocument();
+
+    expect(sidebar().getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+        "9 AI suggestions accepted",
+        "0 parts edited by you",
+        "1 flag fixed",
+    ]);
+    expect(sidebar().getByRole("status")).toHaveTextContent("4 facts still need filling in");
+    expect(sidebar().getAllByRole("button")).toHaveLength(1);
+
+    press("Back to editing");
+    expect(banner).toHaveTextContent("This is your draft.");
+    expect(banner).toHaveFocus();
+    expect(partButtons()).toHaveLength(count);
+    expect(partButtons()[3]).toHaveTextContent("light, at 4 grams each,");
+    expect(sidebar().getByRole("button", { name: "Undo" })).toBeEnabled();
+});
+
+it("disables Send when the headline is empty and leaves other empty parts out of the sent story", () => {
+    render(<PlaceholderEditor />);
+    press("Discard all");
+    expect(sidebar().getByRole("button", { name: "Send" })).toBeDisabled();
+    fireEvent.click(partButtons()[0]);
+    fireEvent.change(sidebar().getByRole("textbox"), { target: { value: "My headline" } });
+    press("Done");
+    press("Send");
+    expect(card().getByRole("heading", { level: 1 })).toHaveTextContent("My headline");
+    expect(card().queryByText("Empty subhead")).toBeNull();
+    expect(sidebar().queryAllByRole("status")).toEqual([]);
 });
