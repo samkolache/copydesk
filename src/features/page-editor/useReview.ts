@@ -2,13 +2,14 @@
 import { useEffect, useRef, type Dispatch } from "react";
 import type { DraftKind } from "@/lib/draft/buildPrompt";
 import { requestReview } from "./requestReview";
-import { hasWords, type StoryAction, type StoryState } from "./storyReducer";
+import { canSend, hasWords, type StoryAction, type StoryState } from "./storyReducer";
 
 const brokeMessage = "The connection dropped before the AI review finished. Try again.";
 
 export function useReview(story: StoryState, dispatch: Dispatch<StoryAction>, kind: DraftKind) {
     const controllerRef = useRef<AbortController | null>(null);
-    const isRunning = story.review.status === "running";
+    const isChecking = story.sendCheck.status === "running";
+    const isRunning = story.review.status === "running" || isChecking;
 
     useEffect(() => {
         if (!isRunning) controllerRef.current?.abort();
@@ -16,9 +17,7 @@ export function useReview(story: StoryState, dispatch: Dispatch<StoryAction>, ki
 
     useEffect(() => () => controllerRef.current?.abort(), []);
 
-    async function askForReview() {
-        if (!story.parts.some(hasWords)) return;
-
+    async function run(name: "review" | "send") {
         controllerRef.current?.abort();
         const controller = new AbortController();
         controllerRef.current = controller;
@@ -27,21 +26,29 @@ export function useReview(story: StoryState, dispatch: Dispatch<StoryAction>, ki
             if (!controller.signal.aborted) dispatch(action);
         }
 
-        dispatch({ type: "reviewStart" });
+        dispatch({ type: `${name}Start` });
 
         try {
             const result = await requestReview(story.parts, kind, controller.signal);
             finish(
                 "findings" in result
-                    ? { type: "reviewDone", findings: result.findings }
-                    : { type: "reviewError", message: result.problem },
+                    ? { type: `${name}Done`, findings: result.findings }
+                    : { type: `${name}Error`, message: result.problem },
             );
         } catch (error) {
             if (controller.signal.aborted) return;
             console.error(error);
-            finish({ type: "reviewError", message: brokeMessage });
+            finish({ type: `${name}Error`, message: brokeMessage });
         }
     }
 
-    return { askForReview };
+    function askForReview() {
+        if (!isChecking && story.parts.some(hasWords)) run("review");
+    }
+
+    function askToSend() {
+        if (!isChecking && canSend(story)) run("send");
+    }
+
+    return { askForReview, askToSend };
 }

@@ -29,13 +29,6 @@ const kindDetails: Record<Kind, { description: string; detailLabel: string; deta
     },
 };
 
-const modes = [
-    { value: "ai", label: "AI writes a draft" },
-    { value: "self", label: "I'll write it" },
-] as const;
-
-type Mode = (typeof modes)[number]["value"];
-
 function isReady(text: string) {
     return text.trim().length > 0;
 }
@@ -43,24 +36,17 @@ function isReady(text: string) {
 export default function NewPageForm() {
     const router = useRouter();
     const [kind, setKind] = useState<Kind>("newsroom");
-    const [mode, setMode] = useState<Mode>("ai");
     const [product, setProduct] = useState("");
     const [detail, setDetail] = useState("");
     const [files, setFiles] = useState<File[]>([]);
     const descriptionId = useId();
 
     const { description, detailLabel, detailHint } = kindDetails[kind];
-    const aiWrites = mode === "ai";
-    const canSubmit = isReady(product) && (!aiWrites || isReady(detail));
+    const canSubmit = isReady(product) && isReady(detail);
 
     function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!canSubmit) return;
-
-        if (!aiWrites) {
-            console.log({ kind, mode, product: product.trim() });
-            return;
-        }
 
         const params = new URLSearchParams({
             kind,
@@ -86,13 +72,6 @@ export default function NewPageForm() {
                     <p id={descriptionId} className={styles.description}>{description}</p>
                 </div>
 
-                <SegmentedControl
-                    label="Who writes the first draft?"
-                    options={modes}
-                    value={mode}
-                    onChange={setMode}
-                />
-
                 <TextField
                     label="Product name"
                     value={product}
@@ -100,20 +79,18 @@ export default function NewPageForm() {
                     required
                 />
 
-                {aiWrites && (
-                    <TextField
-                        label={detailLabel}
-                        value={detail}
-                        onChange={(event) => setDetail(event.target.value)}
-                        helpText={detailHint}
-                        required
-                    />
-                )}
+                <TextField
+                    label={detailLabel}
+                    value={detail}
+                    onChange={(event) => setDetail(event.target.value)}
+                    helpText={detailHint}
+                    required
+                />
 
-                {aiWrites && <ContextFiles files={files} onChange={setFiles} />}
+                <ContextFiles files={files} onChange={setFiles} />
 
                 <Button variant="main" type="submit" disabled={!canSubmit} className={styles.submit}>
-                    {aiWrites ? "Write my draft" : "Open a blank page"}
+                    Write my draft
                 </Button>
             </form>
         </Card>

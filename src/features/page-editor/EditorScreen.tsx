@@ -1,11 +1,11 @@
 "use client";
-import { useRef, type ComponentProps } from "react";
+import { useEffect, useRef, type ComponentProps } from "react";
 import { flushSync } from "react-dom";
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import { sentBanner } from "./draftMessages";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
-import { hasFinishedSuggestions, hasSuggestions, hasWords, type AddedKind, type Exchange, type MoveDirection, type PartField, type Review, type Rewrite, type StorySummary } from "./storyReducer";
+import { hasFinishedSuggestions, hasSuggestions, hasWords, type AddedKind, type Exchange, type MoveDirection, type PartField, type Review, type Rewrite, type SendCheck, type StorySummary } from "./storyReducer";
 import StoryCard from "./story-card/StoryCard";
 import styles from "./EditorScreen.module.css";
 
@@ -40,7 +40,7 @@ type EditorScreenProps = {
     onBackToEditing: () => void;
     review: Review;
     unreviewed: StoryPart[];
-    isSendReminderOpen: boolean;
+    sendCheck: SendCheck;
     onReview: () => void;
     rewrites: Rewrite[];
     onRewrite: (partId: string, task: RewriteTask) => void;
@@ -83,7 +83,7 @@ export default function EditorScreen({
     onBackToEditing,
     review,
     unreviewed,
-    isSendReminderOpen,
+    sendCheck,
     onReview,
     rewrites,
     onRewrite,
@@ -97,8 +97,16 @@ export default function EditorScreen({
     const selectedPart = parts.find((part) => part.id === selectedPartId) ?? null;
     const stageRef = useRef<HTMLDivElement>(null);
     const bannerRef = useRef<HTMLParagraphElement>(null);
-    const reminderRef = useRef<HTMLParagraphElement>(null);
+    const sendCheckRef = useRef<HTMLParagraphElement>(null);
+    const wasChecking = useRef(false);
     const isSent = summary !== null;
+    const isChecking = sendCheck.status === "running";
+    const isEditable = canEdit && !isChecking;
+
+    useEffect(() => {
+        if (wasChecking.current && !isChecking) (sendCheckRef.current ?? bannerRef.current)?.focus();
+        wasChecking.current = isChecking;
+    }, [isChecking]);
 
     function focusSelectedPart() {
         stageRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
@@ -151,11 +159,6 @@ export default function EditorScreen({
         stageRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
     }
 
-    function handleSend() {
-        flushSync(onSend);
-        (reminderRef.current ?? bannerRef.current)?.focus();
-    }
-
     function handleBackToEditing() {
         flushSync(onBackToEditing);
         bannerRef.current?.focus();
@@ -169,12 +172,12 @@ export default function EditorScreen({
                     date={date}
                     banner={isSent ? sentBanner : banner}
                     bannerRef={bannerRef}
-                    action={isSent ? undefined : action}
+                    action={isSent || isChecking ? undefined : action}
                     readMode={isSent}
                     parts={parts}
                     flags={flags}
                     selectedPartId={selectedPartId}
-                    canEdit={canEdit}
+                    canEdit={isEditable}
                     onSelectPart={handleSelect}
                     onAdd={onAddPart}
                 />
@@ -182,9 +185,9 @@ export default function EditorScreen({
             <ReviewSidebar
                 status={status}
                 voice={voice}
-                canAcceptAll={canEdit && hasFinishedSuggestions(parts)}
-                canDiscardAll={canEdit && hasSuggestions(parts)}
-                canUndo={canUndo}
+                canAcceptAll={isEditable && hasFinishedSuggestions(parts)}
+                canDiscardAll={isEditable && hasSuggestions(parts)}
+                canUndo={canUndo && !isChecking}
                 canSend={canSend}
                 summary={summary}
                 flags={flags}
@@ -202,13 +205,13 @@ export default function EditorScreen({
                 onAcceptAll={onAcceptAll}
                 onDiscardAll={onDiscardAll}
                 onUndo={handleUndo}
-                onSend={handleSend}
+                onSend={onSend}
                 onBackToEditing={handleBackToEditing}
                 review={review}
                 unreviewed={unreviewed}
-                isSendReminderOpen={isSendReminderOpen}
-                reminderRef={reminderRef}
-                canReview={canEdit && parts.some(hasWords)}
+                sendCheck={sendCheck}
+                sendCheckRef={sendCheckRef}
+                canReview={isEditable && parts.some(hasWords)}
                 onReview={onReview}
                 rewrites={rewrites}
                 onRewrite={onRewrite}

@@ -61,7 +61,7 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
     const { state, draft, writing, stop, tryAgain } = useDraftStream(brief);
     const [story, dispatch] = useReducer(storyReducer, emptyStory);
     const { askForRewrite, stopRewrite } = useRewrite(story, dispatch, brief.kind);
-    const { askForReview } = useReview(story, dispatch, brief.kind);
+    const { askForReview, askToSend } = useReview(story, dispatch, brief.kind);
     const { ask, stopAnswer } = useChat(story, dispatch, brief.kind);
     useTidy(story, dispatch, brief);
     const finishedWell = state.status === "done" && state.stopReason === "end_turn";
@@ -121,11 +121,11 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
             onAcceptAll={() => dispatch({ type: "acceptAll" })}
             onDiscardAll={() => dispatch({ type: "discardAll" })}
             onUndo={() => dispatch({ type: "undo" })}
-            onSend={() => dispatch({ type: "send" })}
+            onSend={askToSend}
             onBackToEditing={() => dispatch({ type: "backToEditing" })}
             review={story.review}
             unreviewed={unreviewedParts(story)}
-            isSendReminderOpen={story.sendReminder === "open"}
+            sendCheck={story.sendCheck}
             onReview={askForReview}
             rewrites={story.rewrites}
             onRewrite={askForRewrite}

@@ -8,10 +8,10 @@ import SegmentedControl from "@/components/segmented-control/SegmentedControl";
 import TextArea from "@/components/text-field/TextArea";
 import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import AskAi from "../ask-ai/AskAi";
-import { partFields } from "../findFlags";
+import { isBlank, partFields } from "../findFlags";
 import type { Flag, FlagType, StoryPart } from "../placeholderStory";
 import RewriteSuggestion from "../rewrite-suggestion/RewriteSuggestion";
-import { canMove, isMovable, type Exchange, type MoveDirection, type PartField, type Review, type Rewrite, type StorySummary } from "../storyReducer";
+import { canMove, isMovable, type Exchange, type MoveDirection, type PartField, type Review, type Rewrite, type SendCheck, type StorySummary } from "../storyReducer";
 import styles from "./ReviewSidebar.module.css";
 
 type FlagActions = {
@@ -45,8 +45,8 @@ type ReviewSidebarProps = FlagActions & {
     review: Review;
     canReview: boolean;
     unreviewed: StoryPart[];
-    isSendReminderOpen: boolean;
-    reminderRef: Ref<HTMLParagraphElement>;
+    sendCheck: SendCheck;
+    sendCheckRef: Ref<HTMLParagraphElement>;
     onReview: () => void;
     rewrites: Rewrite[];
     onRewrite: (partId: string, task: RewriteTask) => void;
@@ -78,7 +78,7 @@ function FlagCard({ flag, onUseSuggestion, onKeepFlag, onShowPart }: FlagActions
                     {flag.source && <Badge type="draft">AI</Badge>}
                 </div>
                 <p className={styles.flagWhy}>
-                    <strong>{flag.words.startsWith("[") ? flag.words : `“${flag.words}”`}</strong> {flag.why}
+                    <strong>{isBlank(flag) ? flag.words : `“${flag.words}”`}</strong> {flag.why}
                 </p>
                 {flag.suggestion && (
                     <CardInset label="Try" className={styles.try}>
@@ -89,7 +89,9 @@ function FlagCard({ flag, onUseSuggestion, onKeepFlag, onShowPart }: FlagActions
                     {flag.suggestion && (
                         <Button variant="secondary" onClick={() => onUseSuggestion(flag.id)}>Use this</Button>
                     )}
-                    <Button variant="quiet" onClick={() => onKeepFlag(flag.id)}>Keep mine</Button>
+                    {!isBlank(flag) && (
+                        <Button variant="quiet" onClick={() => onKeepFlag(flag.id)}>Keep mine</Button>
+                    )}
                     <Button variant="quiet" onClick={() => onShowPart(flag.partId)}>Show me</Button>
                 </CardActions>
             </CardBody>
@@ -194,6 +196,41 @@ function ReviewRequest({
     );
 }
 
+function sendCheckMessage(sendCheck: SendCheck, flags: Flag[]) {
+    switch (sendCheck.status) {
+        case "idle":
+            return null;
+        case "running":
+            return { variant: "primary", text: "AI is checking the whole story before it’s sent..." } as const;
+        case "error":
+            return { variant: "error", text: `Your story wasn’t sent. ${sendCheck.message}` } as const;
+        case "blocked":
+            return flags.length > 0 ? ({ variant: "warning", text: "Fix these before you send." } as const) : null;
+    }
+}
+
+function SendCheckResult({
+    sendCheck,
+    sendCheckRef,
+    flags,
+    canSend,
+    onSend,
+}: Pick<ReviewSidebarProps, "sendCheck" | "sendCheckRef" | "flags" | "canSend" | "onSend">) {
+    const message = sendCheckMessage(sendCheck, flags);
+    if (!message) return null;
+
+    return (
+        <section aria-label="Final check" className={styles.group}>
+            <Banner ref={sendCheckRef} tabIndex={-1} variant={message.variant}>{message.text}</Banner>
+            {sendCheck.status === "error" && (
+                <div className={styles.row}>
+                    <Button variant="secondary" disabled={!canSend} onClick={onSend}>Try again</Button>
+                </div>
+            )}
+        </section>
+    );
+}
+
 type SidebarTab = "checks" | "ask";
 
 type OverviewProps = Pick<
@@ -212,8 +249,8 @@ type OverviewProps = Pick<
     | "review"
     | "canReview"
     | "unreviewed"
-    | "isSendReminderOpen"
-    | "reminderRef"
+    | "sendCheck"
+    | "sendCheckRef"
     | "onReview"
     | "rewrites"
     | "onAcceptRewrite"
@@ -245,8 +282,8 @@ function Overview({
     review,
     canReview,
     unreviewed,
-    isSendReminderOpen,
-    reminderRef,
+    sendCheck,
+    sendCheckRef,
     onReview,
     rewrites,
     onAcceptRewrite,
@@ -264,6 +301,7 @@ function Overview({
     onQuestionChange,
 }: OverviewProps) {
     const statusRef = useRef<HTMLHeadingElement>(null);
+    const isChecking = sendCheck.status === "running";
     const openEdits = rewrites.filter((rewrite) => rewrite.task === "chat").length;
     const tabs = [
         { value: "checks", label: `Checks (${flags.length})` },
@@ -280,10 +318,9 @@ function Overview({
         onDiscardAll();
     }
 
-    function handleReviewFirst() {
-        statusRef.current?.focus();
+    function handleSend() {
         onTabChange("checks");
-        onReview();
+        onSend();
     }
 
     function handleUse(flagId: string) {
@@ -316,13 +353,29 @@ function Overview({
             />
             {tab === "checks" ? (
                 <>
-                    <ReviewRequest review={review} canReview={canReview} unreviewed={unreviewed} onReview={onReview} />
-                    <NeedsInput
+                    <SendCheckResult
+                        sendCheck={sendCheck}
+                        sendCheckRef={sendCheckRef}
                         flags={flags}
-                        onUseSuggestion={handleUse}
-                        onKeepFlag={handleKeep}
-                        onShowPart={onShowPart}
+                        canSend={canSend}
+                        onSend={handleSend}
                     />
+                    {!isChecking && (
+                        <>
+                            <ReviewRequest
+                                review={review}
+                                canReview={canReview}
+                                unreviewed={unreviewed}
+                                onReview={onReview}
+                            />
+                            <NeedsInput
+                                flags={flags}
+                                onUseSuggestion={handleUse}
+                                onKeepFlag={handleKeep}
+                                onShowPart={onShowPart}
+                            />
+                        </>
+                    )}
                 </>
             ) : (
                 <AskAi
@@ -339,17 +392,6 @@ function Overview({
                     onShowPart={onShowPart}
                 />
             )}
-            {isSendReminderOpen && (
-                <section aria-label="Before you send" className={styles.group}>
-                    <Banner ref={reminderRef} tabIndex={-1} variant="warning">
-                        {`${changedMessage(unreviewed)} You can review first or send it as it is.`}
-                    </Banner>
-                    <div className={styles.row}>
-                        <Button variant="secondary" onClick={handleReviewFirst}>Review first</Button>
-                        <Button variant="quiet" disabled={!canSend} onClick={onSend}>Send anyway</Button>
-                    </div>
-                </section>
-            )}
             <footer className={styles.footer}>
                 <Button
                     variant="quiet"
@@ -359,7 +401,15 @@ function Overview({
                 >
                     Undo
                 </Button>
-                <Button variant="main" disabled={!canSend} onClick={onSend}>Send</Button>
+                <Button
+                    variant="main"
+                    disabled={!canSend}
+                    loading={isChecking}
+                    loadingLabel="Checking…"
+                    onClick={handleSend}
+                >
+                    Send
+                </Button>
             </footer>
         </>
     );
@@ -370,7 +420,7 @@ function count(amount: number, one: string, many: string) {
 }
 
 function SentOverview({ summary, onBackToEditing }: { summary: StorySummary; onBackToEditing: () => void }) {
-    const { accepted, edited, fixed, toFill } = summary;
+    const { accepted, edited, fixed } = summary;
 
     return (
         <>
@@ -380,11 +430,6 @@ function SentOverview({ summary, onBackToEditing }: { summary: StorySummary; onB
                 <li>{count(edited, "part edited by you", "parts edited by you")}</li>
                 <li>{count(fixed, "flag fixed", "flags fixed")}</li>
             </ul>
-            {toFill > 0 && (
-                <Banner variant="warning">
-                    {count(toFill, "fact still needs filling in", "facts still need filling in")}
-                </Banner>
-            )}
             <div className={styles.row}>
                 <Button variant="secondary" onClick={onBackToEditing}>Back to editing</Button>
             </div>

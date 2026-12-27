@@ -149,7 +149,7 @@ it("stops the answer when the story is sent", async () => {
     await ask("Shorter");
     await press("Send");
     expect(chatCalls()[0][1]?.signal?.aborted).toBe(true);
-    await press("Back to editing");
+    fireEvent.click(sidebar().getByRole("radio", { name: "Ask AI" }));
     expect(sidebar().getByText("Stopped. Your story hasn’t changed.")).toBeInTheDocument();
 });
 

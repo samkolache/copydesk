@@ -17,7 +17,7 @@ A 5-minute path through Copydesk.
 
 ### 0:25 Write a brief (25 seconds)
 
-**Do:** On the start screen, keep **Newsroom post** and **AI writes a draft**. Fill in:
+**Do:** On the start screen, keep **Newsroom post**. Fill in:
 
 - Product name: `Aura Lamp`
 - What is great about it? `A lamp that wakes you up gently`
@@ -72,23 +72,23 @@ When the banner changes to **Tidying up the draft**, **say:** "Now the AI checks
 
 **Say:** "This check is plain code. It's instant, it's free, and it gives the same answer every time."
 
-### 3:55 Remind and review (25 seconds)
+### 3:55 The final check (25 seconds)
 
-**Do:** Click **Send**. Point to the reminder that you've changed a paragraph, then click **Review first**. While it runs, point to a card marked **AI** in **Checks**, if there is one, and read its reason.
+**Do:** Click **Send** with the blanks still in the story. While the button says **Checking…**, explain what it does. Then point to **Fix these before you send** and the cards under **Fill in**.
 
-**Say:** "The AI review is for words I changed, so it runs when I ask. It reminds me once and never blocks me. The answer is fixed JSON, and the server drops any finding whose words aren't on the page."
+**Say:** "Send checks the whole story again, because I may have added something since the draft. The answer is fixed JSON, and the server drops any finding whose words aren't on the page. A blank always blocks. A claim is my call, so I can keep it."
 
-**If the review is slow or fails:** move on. **Send** doesn't wait for it, and it won't remind you again. If it found nothing, say that an empty list is a valid answer.
+**If the check is slow:** keep talking. The story is locked until the answer arrives.
 
-**If the AI is down:** click **Send anyway** instead of **Review first**. The story is sent, so skip the click in the next step.
-
-**If there's no reminder:** nothing you wrote is unreviewed, so the story is already sent. Go to the next step and skip its click.
+**If the check fails:** point to the error and **Try again**. Nothing was sent.
 
 ### 4:20 Send (20 seconds)
 
-**Do:** Click **Send**. Point to the summary, including the facts that still need filling in.
+**Do:** Fill in or delete each part under **Fill in**, and click **Use this** or **Keep mine** on the other cards. Click **Send** again, then point to the Sent banner and the summary.
 
-**Say:** "Send stayed off until every suggestion was accepted or rejected. The summary shows what the AI did and what I did."
+**Say:** "Now nothing is open, so it's sent. The summary shows what the AI did and what I did."
+
+**If there are too many cards, or the second check finds something new:** stop at the list. Say that the story can't go out until each one is dealt with.
 
 ### 4:40 Close (20 seconds)
 
@@ -101,7 +101,7 @@ The `/editor` tab has its own story. Whenever you switch to it, click **Accept a
 | Problem | What to do |
 |---|---|
 | The tidying fails | Carry on. The draft is kept, and **Checks** says some claims may be missing. |
-| The draft is slow or fails | Use `/editor`. Everything except **Rewrite with AI**, **Shorten**, **Ask AI** and the AI review works without the AI. If the review fails, **Checks** shows an error. You can still click **Send**. |
+| The draft is slow or fails | Use `/editor`. Everything except **Rewrite with AI**, **Shorten**, **Ask AI**, **Review with AI** and **Send** works without the AI. If the final check fails, **Checks** shows an error with **Try again**, and nothing is sent. |
 | "You've asked the AI for a lot in the last minute" | Use `/editor` until the wait is over. |
 | No network | Run the app locally and use `/editor`, or play the backup recording. |
 
@@ -112,5 +112,5 @@ These are the only job description points recorded in the project's Linear ticke
 | Point | Source | Where the app shows it |
 |---|---|---|
 | Human in the loop | SAM-80 | **Accept**, **Reject**, **Accept all**, **Discard all** and **Undo** in the editor. The rules are in `storyReducer.ts`. |
-| Structured outputs | SAM-84, SAM-93 | The cards marked **AI** in **Checks**, and the fixes made while tidying the draft. The schema and validation are in `checkReview.ts`. |
+| Structured outputs | SAM-84, SAM-93, SAM-95 | The cards marked **AI** in **Checks**, the final check on **Send**, and the fixes made while tidying the draft. The schema and validation are in `checkReview.ts`. |
 | Conversational flows and tool use | SAM-85 | The **Ask AI** tab. The tool and its checks are in `checkEdits.ts`, and the history is built in `buildChatPrompt.ts`. |

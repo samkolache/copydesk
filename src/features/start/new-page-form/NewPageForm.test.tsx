@@ -60,19 +60,12 @@ describe("NewPageForm", () => {
         expect(push).toHaveBeenCalledWith("/draft?kind=story&product=Night+shift&detail=A+nurse+and+her+lamp");
     });
 
-    it("starts with AI writes a draft picked", () => {
+    it("always has AI write the draft", () => {
         render(<NewPageForm />);
-        expect(screen.getByRole("radio", { name: "AI writes a draft" })).toBeChecked();
+        expect(screen.queryByRole("group", { name: "Who writes the first draft?" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("radio", { name: "I'll write it" })).not.toBeInTheDocument();
         expect(detailField()).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Write my draft" })).toBeInTheDocument();
-    });
-
-    it("hides the second field and changes the button for I'll write it", () => {
-        render(<NewPageForm />);
-        fireEvent.click(screen.getByRole("radio", { name: "I'll write it" }));
-        expect(detailField()).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: /Add context/ })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Open a blank page" })).toBeInTheDocument();
     });
 
     it("is disabled until the fields it needs are filled", () => {
@@ -101,13 +94,6 @@ describe("NewPageForm", () => {
         expect(screen.getByRole("button", { name: "Write my draft" })).toBeEnabled();
     });
 
-    it("only needs the product name for I'll write it", () => {
-        render(<NewPageForm />);
-        fireEvent.click(screen.getByRole("radio", { name: "I'll write it" }));
-        fireEvent.change(productField(), { target: { value: "Aura Lamp" } });
-        expect(screen.getByRole("button", { name: "Open a blank page" })).toBeEnabled();
-    });
-
     it("trims what was typed and hands over the files on submit", () => {
         render(<NewPageForm />);
         const file = new File(["Price: $299"], "facts.txt");
@@ -119,22 +105,9 @@ describe("NewPageForm", () => {
         expect(getPendingFiles()).toEqual([file]);
     });
 
-    it("does not log the hidden second field for I'll write it", () => {
-        const log = vi.spyOn(console, "log").mockImplementation(() => {});
-        render(<NewPageForm />);
-        fireEvent.change(detailField()!, { target: { value: "Left over" } });
-        fireEvent.click(screen.getByRole("radio", { name: "I'll write it" }));
-        fireEvent.change(productField(), { target: { value: "Aura Lamp" } });
-        submit();
-        expect(log).toHaveBeenCalledWith({ kind: "newsroom", mode: "self", product: "Aura Lamp" });
-        expect(push).not.toHaveBeenCalled();
-    });
-
     it("does nothing on submit when not ready", () => {
-        const log = vi.spyOn(console, "log").mockImplementation(() => {});
         render(<NewPageForm />);
         submit();
-        expect(log).not.toHaveBeenCalled();
         expect(push).not.toHaveBeenCalled();
     });
 });

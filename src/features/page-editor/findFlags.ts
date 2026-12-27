@@ -4,7 +4,11 @@ import { wholeWords } from "@/lib/draft/wholeWords";
 
 export const partFields = ["dateline", "heading", "text", "attribution"] as const;
 
-export const placeholderPattern = /\[[^[\]]+\]/g;
+const placeholderPattern = /\[[^[\]]+\]/g;
+
+export function isBlank({ words }: Flag) {
+    return words.startsWith("[");
+}
 
 const bannedFlag: Record<BannedWord, { type: FlagType; why: string }> = {
     empower: { type: "style", why: "is vague. Say what people can do now." },

@@ -10,8 +10,7 @@ export default function StartScreen() {
             <div className={styles.intro}>
                 <h1 className={styles.title}>Write a product page</h1>
                 <p className={styles.lead}>
-                    Draft it with AI or write it yourself. Copydesk checks the wording,
-                    then your editor and legal sign it off.
+                    Draft it with AI, then check it before you send.
                 </p>
             </div>
 
