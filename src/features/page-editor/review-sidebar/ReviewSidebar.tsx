@@ -5,9 +5,11 @@ import Button from "@/components/button/Button";
 import { Card, CardActions, CardBody, CardInset } from "@/components/card/Card";
 import SegmentedControl from "@/components/segmented-control/SegmentedControl";
 import TextArea from "@/components/text-field/TextArea";
+import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import { partFields } from "../findFlags";
 import type { Flag, FlagType, StoryPart } from "../placeholderStory";
-import type { PartField } from "../storyReducer";
+import RewriteSuggestion from "../rewrite-suggestion/RewriteSuggestion";
+import type { PartField, Rewrite } from "../storyReducer";
 import styles from "./ReviewSidebar.module.css";
 
 type FlagActions = {
@@ -32,6 +34,11 @@ type ReviewSidebarProps = FlagActions & {
     onAcceptAll: () => void;
     onDiscardAll: () => void;
     onUndo: () => void;
+    rewrite: Rewrite | null;
+    onRewrite: (partId: string, task: RewriteTask) => void;
+    onStopRewrite: () => void;
+    onAcceptRewrite: () => void;
+    onRejectRewrite: () => void;
 };
 
 const badgeFor: Record<FlagType, { type: "legal" | "brand" | "draft"; words: string }> = {
@@ -197,6 +204,11 @@ type PartEditorProps = FlagActions & {
     onAccept: () => void;
     onReject: () => void;
     onUndo: () => void;
+    rewrite: Rewrite | null;
+    onRewrite: (task: RewriteTask) => void;
+    onStopRewrite: () => void;
+    onAcceptRewrite: () => void;
+    onRejectRewrite: () => void;
 };
 
 function PartEditor({
@@ -211,6 +223,11 @@ function PartEditor({
     onUseSuggestion,
     onKeepFlag,
     onShowPart,
+    rewrite,
+    onRewrite,
+    onStopRewrite,
+    onAcceptRewrite,
+    onRejectRewrite,
 }: PartEditorProps) {
     const firstFieldRef = useRef<HTMLTextAreaElement>(null);
     const fields = partFields.filter((field) => part[field] !== undefined);
@@ -229,13 +246,25 @@ function PartEditor({
         onKeepFlag(flagId);
     }
 
+    function handleAcceptRewrite() {
+        firstFieldRef.current?.focus();
+        onAcceptRewrite();
+    }
+
+    function handleRejectRewrite() {
+        firstFieldRef.current?.focus();
+        onRejectRewrite();
+    }
+
+    const isWriting = (task: RewriteTask) => rewrite?.status === "writing" && rewrite.task === task;
+
     return (
         <>
             <div className={styles.partHeader}>
                 <h2 className={styles.status}>{part.heading || part.name}</h2>
                 <Button variant="quiet" onClick={onClose}>Done</Button>
             </div>
-            {part.suggestion && (
+            {part.suggestion && !rewrite && (
                 <>
                     <Badge type="draft" className={styles.suggestion}>AI suggestion</Badge>
                     {part.suggestion === "unfinished" && (
@@ -258,9 +287,35 @@ function PartEditor({
                 />
             ))}
             <div className={styles.row}>
-                <Button variant="secondary" onClick={() => console.log("rewrite", part.id)}>Rewrite with AI</Button>
-                <Button variant="quiet" onClick={() => console.log("shorten", part.id)}>Shorten</Button>
+                <Button
+                    variant="secondary"
+                    disabled={!part.text.trim()}
+                    loading={isWriting("rewrite")}
+                    loadingLabel="Writing…"
+                    onClick={() => onRewrite("rewrite")}
+                >
+                    Rewrite with AI
+                </Button>
+                <Button
+                    variant="quiet"
+                    disabled={!part.text.trim()}
+                    loading={isWriting("shorten")}
+                    loadingLabel="Writing…"
+                    onClick={() => onRewrite("shorten")}
+                >
+                    Shorten
+                </Button>
             </div>
+            {rewrite && (
+                <RewriteSuggestion
+                    rewrite={rewrite}
+                    part={part}
+                    onAccept={handleAcceptRewrite}
+                    onReject={handleRejectRewrite}
+                    onTryAnother={() => onRewrite(rewrite.task)}
+                    onStop={onStopRewrite}
+                />
+            )}
             <FlagList
                 flags={flags}
                 intro="Checks for this part."
@@ -289,6 +344,11 @@ export default function ReviewSidebar({
     onClosePart,
     onAcceptPart,
     onRejectPart,
+    rewrite,
+    onRewrite,
+    onStopRewrite,
+    onAcceptRewrite,
+    onRejectRewrite,
     ...rest
 }: ReviewSidebarProps) {
     return (
@@ -307,6 +367,11 @@ export default function ReviewSidebar({
                     onUseSuggestion={rest.onUseSuggestion}
                     onKeepFlag={rest.onKeepFlag}
                     onShowPart={rest.onShowPart}
+                    rewrite={rewrite?.partId === selectedPart.id ? rewrite : null}
+                    onRewrite={(task) => onRewrite(selectedPart.id, task)}
+                    onStopRewrite={onStopRewrite}
+                    onAcceptRewrite={onAcceptRewrite}
+                    onRejectRewrite={onRejectRewrite}
                 />
             ) : (
                 <Overview flags={flags} {...rest} />

@@ -7,7 +7,7 @@ const parts: StoryPart[] = [
     { id: "quote", kind: "quote", name: "Quote", text: "We love them", attribution: "[NAME]" },
 ];
 const flags: Flag[] = [{ id: "name", partId: "quote", type: "toFill", words: "[NAME]", why: "needs a name." }];
-const loaded: StoryState = { parts, draftFlags: flags, keptFlagIds: [], selectedPartId: null, past: [], typingIn: null };
+const loaded: StoryState = { parts, draftFlags: flags, keptFlagIds: [], selectedPartId: null, past: [], typingIn: null, rewrite: null };
 const suggested = storyReducer(emptyStory, { type: "load", parts, flags, cutOff: false });
 
 const run = (state: StoryState, ...actions: StoryAction[]) => actions.reduce(storyReducer, state);
@@ -197,5 +197,58 @@ describe("live checks", () => {
         expect(run(loaded, { type: "useSuggestion", flagId: "name" })).toBe(loaded);
         expect(run(loaded, { type: "useSuggestion", flagId: "missing" })).toBe(loaded);
         expect(run(loaded, { type: "keep", flagId: "missing" })).toBe(loaded);
+    });
+});
+
+describe("rewrite", () => {
+    const start: StoryAction = { type: "rewriteStart", partId: "quote", task: "rewrite", kind: "newsroom" };
+    const text: StoryAction = { type: "rewriteText", text: "They feel " };
+    const more: StoryAction = { type: "rewriteText", text: "like nothing\n" };
+    const done: StoryAction = { type: "rewriteDone" };
+    const acceptIt: StoryAction = { type: "rewriteAccept" };
+    const edit = (value: string): StoryAction => ({ type: "edit", partId: "quote", field: "text", value });
+    const ready = run(suggested, start, text, more, done);
+
+    it("changes nothing in the story until it is accepted", () => {
+        expect(ready.parts).toBe(suggested.parts);
+        expect(ready.past).toEqual([]);
+        expect(run(ready, { type: "rewriteReject" })).toEqual(suggested);
+    });
+
+    it("changes one part on accept, as one undo step", () => {
+        const next = run(ready, acceptIt);
+        expect(next.parts[0]).toBe(suggested.parts[0]);
+        expect(next.parts[1]).toEqual({ ...parts[1], text: "They feel like nothing", suggestion: undefined });
+        expect(next.rewrite).toBeNull();
+        expect(run(next, { type: "undo" })).toEqual(suggested);
+    });
+
+    it("can't be accepted after the part changes, until the change is undone", () => {
+        const stale = run(ready, edit("Mine"));
+        expect(run(stale, acceptIt)).toBe(stale);
+        expect(run(stale, { type: "undo" }, acceptIt).parts[1].text).toBe("They feel like nothing");
+    });
+
+    it("stays up to date when another part changes", () => {
+        const next = run(ready, { type: "edit", partId: "headline", field: "text", value: "Mine" }, acceptIt);
+        expect(next.parts.map((part) => part.text)).toEqual(["Mine", "They feel like nothing"]);
+    });
+
+    it("can't be accepted while writing, stopped, failed or failing the checks", () => {
+        const writing = run(suggested, start, text);
+        const states = [
+            writing,
+            run(writing, { type: "rewriteStop" }),
+            run(writing, { type: "rewriteError", message: "No" }),
+            run(suggested, start, { type: "rewriteText", text: "The best" }, done),
+        ];
+        for (const state of states) expect(run(state, acceptIt)).toBe(state);
+    });
+
+    it("ignores late text and closes when its part goes away", () => {
+        const stopped = run(suggested, start, text, { type: "rewriteStop" });
+        expect(run(stopped, more, done)).toBe(stopped);
+        expect(run(ready, { type: "reject", partId: "quote" }).rewrite).toBeNull();
+        expect(run(suggested, text, done)).toBe(suggested);
     });
 });

@@ -1,9 +1,10 @@
 "use client";
 import { useRef, type ComponentProps } from "react";
 import { flushSync } from "react-dom";
+import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
 import type { Flag, StoryPart } from "./placeholderStory";
 import ReviewSidebar from "./review-sidebar/ReviewSidebar";
-import { hasFinishedSuggestions, hasSuggestions, type PartField } from "./storyReducer";
+import { hasFinishedSuggestions, hasSuggestions, type PartField, type Rewrite } from "./storyReducer";
 import StoryCard from "./story-card/StoryCard";
 import styles from "./EditorScreen.module.css";
 
@@ -29,6 +30,11 @@ type EditorScreenProps = {
     onAcceptAll: () => void;
     onDiscardAll: () => void;
     onUndo: () => void;
+    rewrite: Rewrite | null;
+    onRewrite: (partId: string, task: RewriteTask) => void;
+    onStopRewrite: () => void;
+    onAcceptRewrite: () => void;
+    onRejectRewrite: () => void;
 };
 
 export default function EditorScreen({
@@ -53,6 +59,11 @@ export default function EditorScreen({
     onAcceptAll,
     onDiscardAll,
     onUndo,
+    rewrite,
+    onRewrite,
+    onStopRewrite,
+    onAcceptRewrite,
+    onRejectRewrite,
 }: EditorScreenProps) {
     const selectedPart = parts.find((part) => part.id === selectedPartId) ?? null;
     const stageRef = useRef<HTMLDivElement>(null);
@@ -125,6 +136,11 @@ export default function EditorScreen({
                 onAcceptAll={onAcceptAll}
                 onDiscardAll={onDiscardAll}
                 onUndo={onUndo}
+                rewrite={rewrite}
+                onRewrite={onRewrite}
+                onStopRewrite={onStopRewrite}
+                onAcceptRewrite={onAcceptRewrite}
+                onRejectRewrite={onRejectRewrite}
             />
         </div>
     );

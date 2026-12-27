@@ -4,6 +4,7 @@ import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { placeholderStory } from "./placeholderStory";
 import { emptyStory, hasSuggestions, openFlags, storyReducer } from "./storyReducer";
+import { useRewrite } from "./useRewrite";
 
 const { kindLabel, date, voice, parts, flags } = placeholderStory;
 
@@ -12,6 +13,7 @@ export default function PlaceholderEditor() {
         storyReducer,
         storyReducer(emptyStory, { type: "load", parts, flags, cutOff: false }),
     );
+    const { askForRewrite, stopRewrite } = useRewrite(story, dispatch, "newsroom");
     const messages = hasSuggestions(story.parts) ? aiDraft : yourDraft;
 
     return (
@@ -36,6 +38,11 @@ export default function PlaceholderEditor() {
             onAcceptAll={() => dispatch({ type: "acceptAll" })}
             onDiscardAll={() => dispatch({ type: "discardAll" })}
             onUndo={() => dispatch({ type: "undo" })}
+            rewrite={story.rewrite}
+            onRewrite={askForRewrite}
+            onStopRewrite={stopRewrite}
+            onAcceptRewrite={() => dispatch({ type: "rewriteAccept" })}
+            onRejectRewrite={() => dispatch({ type: "rewriteReject" })}
         />
     );
 }

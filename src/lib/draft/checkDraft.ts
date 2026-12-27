@@ -65,14 +65,9 @@ function check(rule: string, problems: string[]): Check {
     return { rule, passed: problems.length === 0, problems };
 }
 
-export function checkDraft(parts: Part[], kind: DraftKind): Check[] {
-    const count = (type: PartType) => parts.filter((part) => part.type === type).length;
+export const paragraphRule = "Paragraphs are 2 or 3 sentences";
 
-    const headlines = count("headline");
-    const subheads = count("subhead");
-
-    const words = parts.reduce((sum, part) => sum + wordCount(part.text), 0);
-
+export function checkParts(parts: Part[], kind: DraftKind): Check[] {
     const wrongTags = parts.filter((part) => notAllowed[kind].includes(part.type));
 
     const badParagraphs = parts
@@ -98,15 +93,12 @@ export function checkDraft(parts: Part[], kind: DraftKind): Check[] {
     );
 
     return [
-        check("Exactly one headline", headlines === 1 ? [] : [`Found ${headlines}.`]),
-        check("Exactly one subhead", subheads === 1 ? [] : [`Found ${subheads}.`]),
-        check(`At most ${maxWords[kind]} words`, words <= maxWords[kind] ? [] : [`Found ${words}.`]),
         check(
             "Only parts allowed for this type",
             wrongTags.map((part) => `A ${partNames[part.type]}: ${shorten(part.text)}`),
         ),
         check(
-            "Paragraphs are 2 or 3 sentences",
+            paragraphRule,
             badParagraphs.map((part) => `${sentenceCount(part.text)} sentences: ${shorten(part.text)}`),
         ),
         check("No banned words", bannedHits),
@@ -115,5 +107,21 @@ export function checkDraft(parts: Part[], kind: DraftKind): Check[] {
             "Headline and subhead have no placeholders",
             openTitles.map((part) => `The ${partNames[part.type]}: ${shorten(part.text)}`),
         ),
+    ];
+}
+
+export function checkDraft(parts: Part[], kind: DraftKind): Check[] {
+    const count = (type: PartType) => parts.filter((part) => part.type === type).length;
+
+    const headlines = count("headline");
+    const subheads = count("subhead");
+
+    const words = parts.reduce((sum, part) => sum + wordCount(part.text), 0);
+
+    return [
+        check("Exactly one headline", headlines === 1 ? [] : [`Found ${headlines}.`]),
+        check("Exactly one subhead", subheads === 1 ? [] : [`Found ${subheads}.`]),
+        check(`At most ${maxWords[kind]} words`, words <= maxWords[kind] ? [] : [`Found ${words}.`]),
+        ...checkParts(parts, kind),
     ];
 }
