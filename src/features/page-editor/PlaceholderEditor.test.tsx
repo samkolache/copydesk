@@ -188,6 +188,7 @@ it("disables Send when the headline is empty and leaves other empty parts out of
     fireEvent.change(sidebar().getByRole("textbox"), { target: { value: "My headline" } });
     press("Done");
     press("Send");
+    press("Send anyway");
     expect(card().getByRole("heading", { level: 1 })).toHaveTextContent("My headline");
     expect(card().queryByText("Empty subhead")).toBeNull();
     expect(sidebar().queryAllByRole("status")).toEqual([]);

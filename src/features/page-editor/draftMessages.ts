@@ -1,3 +1,8 @@
+export const tidyingDraft = {
+    banner: { variant: "primary", text: "Tidying up the draft..." },
+    status: "AI is checking its own draft. You can read along.",
+} as const;
+
 export const aiDraft = {
     banner: {
         variant: "primary",

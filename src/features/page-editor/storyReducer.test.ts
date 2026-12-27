@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { Finding } from "@/lib/draft/checkReview";
 import type { Flag, StoryPart } from "./placeholderStory";
-import { canMove, canSend, emptyStory, isOutOfDate, openFlags, storyReducer, summarize, type StoryAction, type StoryState } from "./storyReducer";
+import { canMove, canSend, emptyStory, isOutOfDate, openFlags, storyReducer, summarize, unreviewedParts, type StoryAction, type StoryState } from "./storyReducer";
 
 const parts: StoryPart[] = [
     { id: "headline", kind: "headline", name: "Headline", text: "Meet Northfold Buds" },
@@ -220,7 +221,7 @@ describe("rewrite", () => {
         expect(next.parts[0]).toBe(suggested.parts[0]);
         expect(next.parts[1]).toEqual({ ...parts[1], text: "They feel like nothing", suggestion: undefined });
         expect(next.rewrites).toEqual([]);
-        expect(run(next, { type: "undo" })).toEqual(suggested);
+        expect(run(next, { type: "undo" })).toEqual({ ...suggested, knownText: next.knownText });
     });
 
     it("can't be accepted after the part changes, until the change is undone", () => {
@@ -534,5 +535,106 @@ describe("add, move and delete", () => {
     it("leaves an empty headline and subhead when the only part is deleted", () => {
         const next = run({ ...story, parts: [full[3]] }, remove("fit"));
         expect(next.parts.map((part) => [part.kind, part.text])).toEqual([["headline", ""], ["subhead", ""]]);
+    });
+});
+
+describe("tidying the draft", () => {
+    const draft: StoryPart[] = [
+        { id: "headline", kind: "headline", name: "Headline", text: "Meet Northfold Buds" },
+        { id: "a", kind: "paragraph", name: "Paragraph", text: "They empower people to listen. They connect on their own." },
+    ];
+    const fix: Finding = { partId: "a", words: "empower", type: "style", why: "is vague.", suggestion: "help" };
+    const claim: Finding = { partId: "a", words: "connect on their own", type: "legal", why: "isn't in your brief." };
+    const tidying = run(emptyStory, { type: "load", parts: draft, flags: [], cutOff: false, tidy: true });
+    const done = (...findings: Finding[]): StoryAction => ({ type: "tidyDone", findings, kind: "newsroom" });
+
+    it("fixes the AI's own words and leaves only the claim to confirm", () => {
+        const next = run(tidying, done(fix, claim));
+        expect(next.isTidying).toBe(false);
+        expect(next.parts[1].text).toBe("They help people to listen. They connect on their own.");
+        expect(openFlags(next)).toMatchObject([{ words: "connect on their own", type: "legal", source: "cleanup" }]);
+        expect(next.past).toEqual([]);
+        expect(unreviewedParts(next)).toEqual([]);
+    });
+
+    it("keeps the draft, with a flag, when the check fails or is stopped", () => {
+        const next = run(tidying, { type: "tidyStop" });
+        expect(next.parts).toBe(tidying.parts);
+        expect(openFlags(next)).toMatchObject([{ words: "empower" }]);
+        expect(next.review.status).toBe("error");
+        expect(run(next, done(fix))).toBe(next);
+    });
+
+    it("never changes a draft the writer has already touched", () => {
+        const touched = run(tidying, { type: "accept", partId: "a" }, done(fix));
+        expect(touched.parts[1].text).toContain("empower");
+    });
+
+    it("keeps a claim to confirm when a later review doesn't mention it", () => {
+        const next = run(tidying, done(claim), { type: "reviewStart" }, { type: "reviewDone", findings: [] });
+        expect(openFlags(next).map((flag) => flag.words)).toContain("connect on their own");
+    });
+});
+
+describe("reviewing the writer's changes", () => {
+    const type = (value: string, partId = "headline"): StoryAction => ({ type: "edit", partId, field: "text", value });
+    const undo: StoryAction = { type: "undo" };
+    const send: StoryAction = { type: "send" };
+    const accepted = run(suggested, { type: "acceptAll" });
+    const changed = (state: StoryState) => unreviewedParts(state).map((part) => part.id);
+    const reviewed = (state: StoryState) => run(state, { type: "reviewStart" }, { type: "reviewDone", findings: [] });
+    const rewriteOf = (partId: string, text: string): StoryAction[] => [
+        { type: "rewriteStart", partId, task: "rewrite", kind: "newsroom" },
+        { type: "rewriteText", text },
+        { type: "rewriteDone" },
+        { type: "rewriteAccept", partId },
+    ];
+
+    it("counts an edited part once, and takes it out when the edit is undone or typed back", () => {
+        expect(changed(accepted)).toEqual([]);
+        const edited = run(accepted, type("Mi"), type("Mine"));
+        expect(changed(edited)).toEqual(["headline"]);
+        expect(changed(run(edited, undo))).toEqual([]);
+        expect(changed(run(edited, type(parts[0].text)))).toEqual([]);
+    });
+
+    it("counts an added part once it has words", () => {
+        const added = run(accepted, { type: "add", kind: "paragraph" });
+        expect(changed(added)).toEqual([]);
+        expect(changed(run(added, type("Mine", "added-1")))).toEqual(["added-1"]);
+    });
+
+    it("doesn't count accepted AI text until the writer changes it", () => {
+        const next = run(accepted, ...rewriteOf("headline", "Say hello to Northfold Buds"));
+        expect(next.parts[0].text).toBe("Say hello to Northfold Buds");
+        expect(changed(next)).toEqual([]);
+        expect(changed(run(next, type("Say hello")))).toEqual(["headline"]);
+    });
+
+    it("still counts the writer's own words after AI reworks them", () => {
+        const next = run(accepted, type("Mine"), ...rewriteOf("headline", "Mine, but shorter"));
+        expect(next.parts[0].text).toBe("Mine, but shorter");
+        expect(changed(next)).toEqual(["headline"]);
+    });
+
+    it("clears the count after a review, but not for edits made while it ran, or when it fails", () => {
+        const edited = run(accepted, type("Mine"));
+        expect(changed(reviewed(edited))).toEqual([]);
+        expect(changed(run(edited, { type: "reviewStart" }, { type: "reviewError", message: "No" }))).toEqual(["headline"]);
+        const during = run(edited, { type: "reviewStart" }, type("Newer"), { type: "reviewDone", findings: [] });
+        expect(changed(during)).toEqual(["headline"]);
+    });
+
+    it("reminds once before Send, then sends", () => {
+        const reminded = run(accepted, type("Mine"), send);
+        expect(reminded).toMatchObject({ sent: false, sendReminder: "open" });
+        expect(run(reminded, send).sent).toBe(true);
+        expect(run(reminded, type("Mine again"), send).sent).toBe(true);
+    });
+
+    it("doesn't remind without changes, and can remind again after a review", () => {
+        expect(run(accepted, send).sent).toBe(true);
+        const again = run(reviewed(run(accepted, type("Mine"), send)), type("Newer"), send);
+        expect(again).toMatchObject({ sent: false, sendReminder: "open" });
     });
 });

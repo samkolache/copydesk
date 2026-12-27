@@ -39,6 +39,8 @@ type EditorScreenProps = {
     onSend: () => void;
     onBackToEditing: () => void;
     review: Review;
+    unreviewed: StoryPart[];
+    isSendReminderOpen: boolean;
     onReview: () => void;
     rewrites: Rewrite[];
     onRewrite: (partId: string, task: RewriteTask) => void;
@@ -80,6 +82,8 @@ export default function EditorScreen({
     onSend,
     onBackToEditing,
     review,
+    unreviewed,
+    isSendReminderOpen,
     onReview,
     rewrites,
     onRewrite,
@@ -93,6 +97,7 @@ export default function EditorScreen({
     const selectedPart = parts.find((part) => part.id === selectedPartId) ?? null;
     const stageRef = useRef<HTMLDivElement>(null);
     const bannerRef = useRef<HTMLParagraphElement>(null);
+    const reminderRef = useRef<HTMLParagraphElement>(null);
     const isSent = summary !== null;
 
     function focusSelectedPart() {
@@ -148,7 +153,7 @@ export default function EditorScreen({
 
     function handleSend() {
         flushSync(onSend);
-        bannerRef.current?.focus();
+        (reminderRef.current ?? bannerRef.current)?.focus();
     }
 
     function handleBackToEditing() {
@@ -177,8 +182,8 @@ export default function EditorScreen({
             <ReviewSidebar
                 status={status}
                 voice={voice}
-                canAcceptAll={hasFinishedSuggestions(parts)}
-                canDiscardAll={hasSuggestions(parts)}
+                canAcceptAll={canEdit && hasFinishedSuggestions(parts)}
+                canDiscardAll={canEdit && hasSuggestions(parts)}
                 canUndo={canUndo}
                 canSend={canSend}
                 summary={summary}
@@ -200,6 +205,9 @@ export default function EditorScreen({
                 onSend={handleSend}
                 onBackToEditing={handleBackToEditing}
                 review={review}
+                unreviewed={unreviewed}
+                isSendReminderOpen={isSendReminderOpen}
+                reminderRef={reminderRef}
                 canReview={canEdit && parts.some(hasWords)}
                 onReview={onReview}
                 rewrites={rewrites}

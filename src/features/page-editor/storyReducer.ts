@@ -6,6 +6,7 @@ import { checkSuggestion } from "./checkSuggestion";
 import { findFlags, partFields, placeholderPattern } from "./findFlags";
 import { mergeFindings } from "./mergeFindings";
 import type { Flag, PartKind, StoryPart } from "./placeholderStory";
+import { tidyDraft } from "./tidyDraft";
 import { wholeWords } from "@/lib/draft/wholeWords";
 
 export type PartField = (typeof partFields)[number];
@@ -25,7 +26,8 @@ export type Rewrite = {
 } & ({ status: "writing" | "done" | "stopped" } | { status: "error"; message: string });
 
 export type Review =
-    | { status: "idle" | "running" }
+    | { status: "idle" }
+    | { status: "running"; parts: StoryPart[] }
     | { status: "done"; found: number }
     | { status: "error"; message: string };
 
@@ -39,6 +41,8 @@ export type Exchange = {
     edits: ChatEdit[];
     skipped: string[];
 } & ({ status: "answering" | "done" | "stopped" } | { status: "error"; message: string });
+
+type KnownText = Record<string, string[]>;
 
 type Step = { accepted: number; editedPartId?: string };
 
@@ -54,11 +58,16 @@ export type StoryState = {
     review: Review;
     chat: Exchange[];
     addedCount: number;
+    isTidying: boolean;
+    knownText: KnownText;
+    sendReminder: "none" | "open" | "seen";
     sent: boolean;
 };
 
 export type StoryAction =
-    | { type: "load"; parts: StoryPart[]; flags: Flag[]; cutOff: boolean }
+    | { type: "load"; parts: StoryPart[]; flags: Flag[]; cutOff: boolean; tidy?: boolean }
+    | { type: "tidyDone"; findings: Finding[]; kind: DraftKind }
+    | { type: "tidyStop" }
     | { type: "clear" }
     | { type: "select"; partId: string }
     | { type: "edit"; partId: string; field: PartField; value: string }
@@ -103,8 +112,14 @@ export const emptyStory: StoryState = {
     review: { status: "idle" },
     chat: [],
     addedCount: 0,
+    isTidying: false,
+    knownText: {},
+    sendReminder: "none",
     sent: false,
 };
+
+const tidyStoppedMessage =
+    "The AI didn’t finish checking this draft, so some claims may be missing here. Review with AI checks it again.";
 
 const blankHeadline: StoryPart = { id: "headline", kind: "headline", name: "Headline", text: "" };
 const blankSubhead: StoryPart = { id: "subhead", kind: "subhead", name: "Subhead", text: "" };
@@ -132,6 +147,31 @@ function placeForNewPart(parts: StoryPart[], selectedPartId: string | null) {
     return end === -1 ? parts.length : end;
 }
 
+function remember(knownText: KnownText, parts: StoryPart[], fields: readonly PartField[] = partFields): KnownText {
+    const next = { ...knownText };
+    for (const part of parts) {
+        for (const field of fields) {
+            const text = part[field];
+            const key = `${part.id}.${field}`;
+            if (text?.trim() && !next[key]?.includes(text)) next[key] = [...(next[key] ?? []), text];
+        }
+    }
+    return next;
+}
+
+function isKnown(knownText: KnownText, part: StoryPart, field: PartField) {
+    const text = part[field];
+    return !text?.trim() || Boolean(knownText[`${part.id}.${field}`]?.includes(text));
+}
+
+function rememberAiText(knownText: KnownText, before: StoryPart, after: StoryPart) {
+    return remember(knownText, [after], partFields.filter((field) => isKnown(knownText, before, field)));
+}
+
+function closeReminder(state: StoryState): StoryState["sendReminder"] {
+    return state.sendReminder === "open" ? "seen" : state.sendReminder;
+}
+
 function withParts(state: StoryState, parts: StoryPart[]): StoryState {
     const partIds = new Set(parts.map((part) => part.id));
     const found = new Set(findFlags(parts, state.draftFlags).map((flag) => flag.id));
@@ -146,6 +186,7 @@ function withParts(state: StoryState, parts: StoryPart[]): StoryState {
         keptFlagIds: state.keptFlagIds.filter((id) => !gone.has(id)),
         rewrites: state.rewrites.filter((rewrite) => partIds.has(rewrite.partId)),
         review: state.review.status === "done" ? { status: "idle" } : state.review,
+        sendReminder: closeReminder(state),
     };
 }
 
@@ -249,11 +290,28 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
             return {
                 ...emptyStory,
                 draftFlags: action.flags,
+                isTidying: Boolean(action.tidy) && action.parts.length > 0,
+                knownText: remember({}, action.parts),
                 parts: action.parts.map((part, index) => ({
                     ...part,
                     suggestion: action.cutOff && index === action.parts.length - 1 ? "unfinished" : "finished",
                 })),
             };
+        case "tidyDone": {
+            if (!state.isTidying) return state;
+            if (state.past.length > 0) return { ...state, isTidying: false };
+            const { parts, findings } = tidyDraft(state.parts, action.findings, action.kind);
+            return {
+                ...state,
+                parts,
+                draftFlags: mergeFindings({ ...state, parts }, findings, "cleanup").flags,
+                knownText: remember(state.knownText, parts),
+                isTidying: false,
+            };
+        }
+        case "tidyStop":
+            if (!state.isTidying) return state;
+            return { ...state, isTidying: false, review: { status: "error", message: tidyStoppedMessage } };
         case "clear":
             return emptyStory;
         case "select":
@@ -261,6 +319,7 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
             return {
                 ...state,
                 selectedPartId: action.partId === state.selectedPartId ? null : action.partId,
+                sendReminder: closeReminder(state),
                 typingIn: null,
             };
         case "edit": {
@@ -291,11 +350,13 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
         case "useSuggestion": {
             const flag = openFlags(state).find(({ id }) => id === action.flagId);
             if (!flag?.suggestion) return state;
-            const { partId, words, suggestion } = flag;
-            return change(
-                state,
-                state.parts.map((part) => (part.id === partId ? swapWords(part, words, suggestion) : part)),
-            );
+            const before = state.parts.find((part) => part.id === flag.partId);
+            if (!before) return state;
+            const after = swapWords(before, flag.words, flag.suggestion);
+            return {
+                ...change(state, state.parts.map((part) => (part === before ? after : part))),
+                knownText: rememberAiText(state.knownText, before, after),
+            };
         }
         case "keep":
             if (!openFlags(state).some(({ id }) => id === action.flagId)) return state;
@@ -367,9 +428,10 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
             const rewrite = state.rewrites.find(({ partId }) => partId === action.partId);
             const target = state.parts.find((part) => part.id === action.partId);
             if (!rewrite || !target || !canAcceptRewrite(rewrite, target)) return state;
-            const parts = state.parts.map((part) => (part === target ? { ...accept(part), text: rewrite.text } : part));
+            const accepted = { ...accept(target), text: rewrite.text };
             return {
-                ...change(state, parts, { accepted: 1 }),
+                ...change(state, state.parts.map((part) => (part === target ? accepted : part)), { accepted: 1 }),
+                knownText: rememberAiText(state.knownText, target, accepted),
                 rewrites: withoutRewrite(state.rewrites, action.partId),
                 chat: state.chat.map((exchange) => ({
                     ...exchange,
@@ -399,18 +461,27 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
         case "chatError":
             return updateAnswer(state, (exchange) => ({ ...exchange, status: "error", message: action.message }));
         case "reviewStart":
-            return { ...state, review: { status: "running" } };
+            return { ...state, review: { status: "running", parts: state.parts }, sendReminder: closeReminder(state) };
         case "reviewDone": {
             if (state.review.status !== "running") return state;
             const { flags, found } = mergeFindings(state, action.findings);
-            return { ...state, draftFlags: flags, review: { status: "done", found } };
+            return {
+                ...state,
+                draftFlags: flags,
+                knownText: remember(state.knownText, state.review.parts),
+                review: { status: "done", found },
+                sendReminder: "none",
+            };
         }
         case "reviewError":
             if (state.review.status !== "running") return state;
             return { ...state, review: { status: "error", message: action.message } };
         case "send":
             if (!canSend(state)) return state;
-            return { ...stopAnswer(state), sent: true, selectedPartId: null, typingIn: null };
+            if (state.sendReminder === "none" && unreviewedParts(state).length > 0) {
+                return { ...state, sendReminder: "open" };
+            }
+            return { ...stopAnswer(state), sent: true, sendReminder: closeReminder(state), selectedPartId: null, typingIn: null };
         case "backToEditing":
             return { ...state, sent: false };
     }
@@ -463,6 +534,10 @@ export function canSend({ parts, rewrites }: StoryState) {
 
 export function hasWords(part: StoryPart) {
     return partFields.some((field) => part[field]?.trim());
+}
+
+export function unreviewedParts({ parts, knownText }: Pick<StoryState, "parts" | "knownText">) {
+    return parts.filter((part) => partFields.some((field) => !isKnown(knownText, part, field)));
 }
 
 export type StorySummary = { accepted: number; edited: number; fixed: number; toFill: number };

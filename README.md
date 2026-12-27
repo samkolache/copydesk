@@ -31,7 +31,7 @@ You need Node 20.9 or later and an API key for the Claude API.
 | Page | What it does |
 |---|---|
 | [localhost:3000](http://localhost:3000) | Start screen. Fill in a brief and AI writes a draft. |
-| [localhost:3000/editor](http://localhost:3000/editor) | The editor with a sample story. It calls the AI only if you click **Accept all**, **Review with AI**, **Rewrite with AI** or **Shorten**, or use the **Ask AI** tab. |
+| [localhost:3000/editor](http://localhost:3000/editor) | The editor with a sample story. It calls the AI only if you click **Review with AI**, **Rewrite with AI** or **Shorten**, or use the **Ask AI** tab. |
 
 ## Folder layout
 
@@ -53,6 +53,7 @@ flowchart TB
         form["Brief form"]
         reader["Stream reader and parser"]
         checks["Code checks"]
+        tidy["Draft cleanup<br/>safe fixes only"]
         story["Story reducer<br/>suggestions, edits, undo"]
         person["Person<br/>accepts or rejects"]
         chat["Ask AI chat"]
@@ -71,15 +72,18 @@ flowchart TB
 
     form -->|"POST /api/draft"| limit
     story -->|"POST /api/rewrite"| limit
-    story -->|"POST /api/review"| limit
+    tidy -->|"POST /api/review<br/>new draft and brief"| limit
+    story -->|"POST /api/review<br/>on a click"| limit
     chat -->|"POST /api/chat"| limit
     limit --> prompt
     skills --> prompt
     prompt -->|"cached system prompt and messages"| claude
     claude -->|"text, as it is written"| relay
     relay -->|"one JSON event per line"| reader
-    reader -->|"suggestions"| story
+    reader -->|"finished draft"| tidy
+    tidy -->|"suggestions and claims to confirm"| story
     claude -->|"findings as JSON"| validate
+    validate -->|"checked findings"| tidy
     validate -->|"checked findings"| story
     story <-->|"text in, flags out"| checks
     story <--> person
@@ -98,9 +102,23 @@ flowchart TB
 3. Claude writes one element per line. Most start with a short tag, such as `# ` for the headline or `> ` for a quote; a plain paragraph has none.
 4. The route passes the text on as it arrives, one JSON event per line. Each event is `text`, `done` or `error`, so the browser can tell a finished draft from a dropped connection.
 5. `parseDraft` turns the tagged lines into parts, and the page fills in as Claude writes.
-6. When the draft ends, every part loads into the reducer as a suggestion. The writer accepts, rejects or edits each one.
+6. The AI checks its own draft once (see below).
+7. Every part is then a suggestion. The writer accepts, rejects or edits each one.
 
 If Claude doesn't have a fact, such as a price or a name, it leaves a labelled placeholder. That becomes a "To fill in" or "Legal" flag.
+
+### Cleaning up the draft
+
+When a draft finishes, the page says "Tidying up the draft" and sends it to `/api/review` with the brief and any attached files. That's one more AI call per draft. The same answer covers two jobs:
+
+- **Fix:** rule breaks the AI made, such as a banned word or hype. Each one comes with replacement words, so there's no second call. `tidyDraft` swaps them in.
+- **Confirm:** claims that need proof, or that the AI made up because they aren't in the brief. These become flags for the writer.
+
+Code checks each fix before using it. `keepsFacts` throws away one that changes a placeholder, number, name, quote or limit such as "up to". A fix that breaks another rule or reads badly is thrown away too. The original words then stay, with a normal flag.
+
+The writer can click **Stop**, and the check gives up after 30 seconds. If it stops or fails, the draft is kept as it was, and **Checks** says that some claims may be missing. A draft that was stopped, cut off or refused isn't checked at all.
+
+The **Checks** tab groups what's left: **Fill in**, **Confirm**, and **Reword** for wording problems.
 
 ### Rewriting one part
 
@@ -112,13 +130,15 @@ If Claude doesn't have a fact, such as a price or a name, it leaves a labelled p
 
 ### AI review
 
-**Accept all** starts a review, and so does **Review with AI** in the **Checks** tab. Both send the story to `/api/review`.
+**Review with AI** in the **Checks** tab sends the story to `/api/review`. Nothing else starts a review, and **Accept all** only accepts.
 
 - **Structured output:** the request includes a JSON schema, so Claude answers with a list of findings instead of prose. Each one has the part, the exact words, a type (legal, brand or style), a reason and sometimes a suggestion.
 - **Validation:** `checkReview` checks the answer on the server. If the JSON can't be read, the whole review fails with an error. A finding is dropped if its words aren't in that part.
 - **Same cards:** findings join the flags from the code checks, with an **AI** label. `mergeFindings` skips any that repeat a flag already there.
 
 A review never changes the story, and it doesn't block **Send**.
+
+**Reminders:** the reducer remembers the text that came from the AI or was in the last review. Any other text counts as the writer's change, so **Checks** can say "You've changed 1 paragraph since the last review". Undoing a change takes it out of the count, and AI text accepted as it is never counts. Pressing **Send** with unreviewed changes reminds her once, with **Review first** and **Send anyway**.
 
 ### Ask AI chat and tool use
 
@@ -137,8 +157,8 @@ The checks are plain code, so they don't cost an AI call. `findFlags` runs again
 
 ### Keeping it safe and cheap
 
-- **Rate limits:** each visitor can ask for 5 drafts, 10 rewrites, 5 reviews and 10 chat questions a minute. The count is kept in memory, so each server instance has its own.
-- **Size limits:** a review request can be at most 50,000 characters. In the chat, a question can be at most 1,000 characters and the story 50,000. The browser sends the latest 20 exchanges, up to 40,000 characters, and the server turns away anything bigger.
+- **Rate limits:** each visitor can ask for 5 drafts, 10 rewrites, 5 reviews and 10 chat questions a minute. Cleaning up a draft counts as a review. The count is kept in memory, so each server instance has its own.
+- **Size limits:** the story in a review request can be at most 50,000 characters. In the chat, a question can be at most 1,000 characters and the story 50,000. The browser sends the latest 20 exchanges, up to 40,000 characters, and the server turns away anything bigger.
 - **Prompt caching:** the system prompt is marked for caching, because the skill files are long and rarely change.
 - **Logs:** the server logs token counts, stop reasons and error types. It never logs the copy, the brief, the chat or the key.
 
@@ -149,6 +169,10 @@ The checks are plain code, so they don't cost an AI call. `findFlags` runs again
 A draft is long, so the writer should see it as it's written. A tagged line can be shown before the next one arrives, but half a JSON object can't be parsed. A review is different: code needs every field to be there before it can use a finding, and there's nothing useful to show halfway. So the review uses JSON.
 
 The schema guarantees the shape of the answer, not that it's true. Claude can still name a part that doesn't exist or misquote the copy, and an answer can be cut off. That's why the server checks it too.
+
+### Why does AI fix its own mistakes, but never the writer's?
+
+The writer hasn't seen or approved the AI's words yet, so fixing them first saves her a pointless task. Her own words are her decision, so the AI only suggests. A made-up claim is different: AI can't know if it's true, so she has to confirm it.
 
 ### Why does a person accept every change?
 
@@ -171,7 +195,7 @@ Northfold and its products don't exist. No one can mistake the sample copy for a
 | `npm run lint` | ESLint |
 | `npx tsc --noEmit` | Type check |
 
-Tests sit next to the code they cover. The most important ones are for the reducer (`storyReducer.test.ts`), the parser (`parseDraft.test.ts`) and the checks (`checkDraft.test.ts` and `findFlags.test.ts`).
+Tests sit next to the code they cover. The most important ones are for the reducer (`storyReducer.test.ts`), the parser (`parseDraft.test.ts`), the checks (`checkDraft.test.ts` and `findFlags.test.ts`), and the draft cleanup (`tidyDraft.test.ts` and `keepsFacts.test.ts`).
 
 ## Not built yet
 

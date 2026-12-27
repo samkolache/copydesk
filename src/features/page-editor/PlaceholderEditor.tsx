@@ -3,7 +3,7 @@ import { useReducer } from "react";
 import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { placeholderStory } from "./placeholderStory";
-import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize } from "./storyReducer";
+import { canSend, emptyStory, hasSuggestions, openFlags, storyReducer, summarize, unreviewedParts } from "./storyReducer";
 import { useChat } from "./useChat";
 import { useReview } from "./useReview";
 import { useRewrite } from "./useRewrite";
@@ -19,11 +19,6 @@ export default function PlaceholderEditor() {
     const { askForReview } = useReview(story, dispatch, "newsroom");
     const { ask, stopAnswer } = useChat(story, dispatch, "newsroom");
     const messages = hasSuggestions(story.parts) ? aiDraft : yourDraft;
-
-    function handleAcceptAll() {
-        dispatch({ type: "acceptAll" });
-        askForReview();
-    }
 
     return (
         <EditorScreen
@@ -49,12 +44,14 @@ export default function PlaceholderEditor() {
             onDeletePart={(partId) => dispatch({ type: "delete", partId })}
             onUseSuggestion={(flagId) => dispatch({ type: "useSuggestion", flagId })}
             onKeepFlag={(flagId) => dispatch({ type: "keep", flagId })}
-            onAcceptAll={handleAcceptAll}
+            onAcceptAll={() => dispatch({ type: "acceptAll" })}
             onDiscardAll={() => dispatch({ type: "discardAll" })}
             onUndo={() => dispatch({ type: "undo" })}
             onSend={() => dispatch({ type: "send" })}
             onBackToEditing={() => dispatch({ type: "backToEditing" })}
             review={story.review}
+            unreviewed={unreviewedParts(story)}
+            isSendReminderOpen={story.sendReminder === "open"}
             onReview={askForReview}
             rewrites={story.rewrites}
             onRewrite={askForRewrite}
