@@ -1,11 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Badge from "@/components/badge/Badge";
 import Button from "@/components/button/Button";
 import { Card, CardActions, CardBody, CardInset } from "@/components/card/Card";
 import SegmentedControl from "@/components/segmented-control/SegmentedControl";
 import TextArea from "@/components/text-field/TextArea";
 import type { Flag, FlagType, StoryPart } from "../placeholderStory";
+import type { PartField } from "../storyReducer";
 import styles from "./ReviewSidebar.module.css";
 
 type ReviewSidebarProps = {
@@ -14,6 +15,8 @@ type ReviewSidebarProps = {
     hasAiDraft: boolean;
     flags: Flag[];
     selectedPart: StoryPart | null;
+    onEditPart: (partId: string, field: PartField, value: string) => void;
+    onClosePart: () => void;
 };
 
 const badgeFor: Record<FlagType, { type: "legal" | "brand" | "draft"; words: string }> = {
@@ -69,7 +72,7 @@ function FlagList({ flags, intro }: { flags: Flag[]; intro: string }) {
     );
 }
 
-function Overview({ status, voice, hasAiDraft, flags }: Omit<ReviewSidebarProps, "selectedPart">) {
+function Overview({ status, voice, hasAiDraft, flags }: Pick<ReviewSidebarProps, "status" | "voice" | "hasAiDraft" | "flags">) {
     const [tab, setTab] = useState<"checks" | "ask">("checks");
     const tabs = [
         { value: "checks", label: `Checks (${flags.length})` },
@@ -107,24 +110,46 @@ function Overview({ status, voice, hasAiDraft, flags }: Omit<ReviewSidebarProps,
     );
 }
 
-function PartEditor({ part, flags }: { part: StoryPart; flags: Flag[] }) {
-    const [text, setText] = useState(part.text);
-    const [heading, setHeading] = useState(part.heading ?? "");
-    const [dateline, setDateline] = useState(part.dateline ?? "");
+const partFields: PartField[] = ["dateline", "heading", "text", "attribution"];
+
+function fieldLabel(field: PartField, kind: StoryPart["kind"]) {
+    if (field === "dateline") return "Dateline";
+    if (field === "heading") return "Heading";
+    if (field === "attribution") return "Who said it";
+    return kind === "quote" ? "Quote" : "Text";
+}
+
+type PartEditorProps = {
+    part: StoryPart;
+    flags: Flag[];
+    onEdit: (field: PartField, value: string) => void;
+    onClose: () => void;
+};
+
+function PartEditor({ part, flags, onEdit, onClose }: PartEditorProps) {
+    const firstFieldRef = useRef<HTMLTextAreaElement>(null);
+    const fields = partFields.filter((field) => part[field] !== undefined);
+
+    useEffect(() => {
+        firstFieldRef.current?.focus();
+    }, []);
 
     return (
         <>
             <div className={styles.partHeader}>
-                <h2 className={styles.status}>{part.name}</h2>
-                <Button variant="quiet" onClick={() => console.log("done")}>Done</Button>
+                <h2 className={styles.status}>{part.heading || part.name}</h2>
+                <Button variant="quiet" onClick={onClose}>Done</Button>
             </div>
-            {part.dateline !== undefined && (
-                <TextArea label="Dateline" value={dateline} onChange={(e) => setDateline(e.target.value)} />
-            )}
-            {part.heading !== undefined && (
-                <TextArea label="Heading" value={heading} onChange={(e) => setHeading(e.target.value)} />
-            )}
-            <TextArea label="Text" value={text} rows={3} onChange={(e) => setText(e.target.value)} />
+            {fields.map((field, index) => (
+                <TextArea
+                    key={field}
+                    ref={index === 0 ? firstFieldRef : undefined}
+                    label={fieldLabel(field, part.kind)}
+                    value={part[field] ?? ""}
+                    rows={field === "text" ? 3 : 1}
+                    onChange={(event) => onEdit(field, event.target.value)}
+                />
+            ))}
             <div className={styles.row}>
                 <Button variant="secondary" onClick={() => console.log("rewrite", part.id)}>Rewrite with AI</Button>
                 <Button variant="quiet" onClick={() => console.log("shorten", part.id)}>Shorten</Button>
@@ -144,7 +169,13 @@ function PartEditor({ part, flags }: { part: StoryPart; flags: Flag[] }) {
     );
 }
 
-export default function ReviewSidebar({ selectedPart, flags, ...rest }: ReviewSidebarProps) {
+export default function ReviewSidebar({
+    selectedPart,
+    flags,
+    onEditPart,
+    onClosePart,
+    ...rest
+}: ReviewSidebarProps) {
     return (
         <aside className={styles.sidebar} aria-label="Review">
             {selectedPart ? (
@@ -152,6 +183,8 @@ export default function ReviewSidebar({ selectedPart, flags, ...rest }: ReviewSi
                     key={selectedPart.id}
                     part={selectedPart}
                     flags={flags.filter((flag) => flag.partId === selectedPart.id)}
+                    onEdit={(field, value) => onEditPart(selectedPart.id, field, value)}
+                    onClose={onClosePart}
                 />
             ) : (
                 <Overview flags={flags} {...rest} />

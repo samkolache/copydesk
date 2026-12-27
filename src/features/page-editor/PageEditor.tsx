@@ -1,7 +1,9 @@
 "use client";
+import { useEffect, useReducer } from "react";
 import { useDraftStream, type DraftBrief, type DraftStreamState } from "@/hooks/useDraftStream";
 import { parseDraft } from "@/lib/draft/parseDraft";
 import EditorScreen from "./EditorScreen";
+import { emptyStory, openFlags, storyReducer } from "./storyReducer";
 import { forDisplay, toFlags, toStoryParts } from "./toStory";
 
 type PageEditorProps = DraftBrief & {
@@ -55,15 +57,31 @@ function bannerFor(state: DraftStreamState) {
 
 export default function PageEditor({ date, ...brief }: PageEditorProps) {
     const { state, draft, writing, stop, tryAgain } = useDraftStream(brief);
+    const [story, dispatch] = useReducer(storyReducer, emptyStory);
+
+    useEffect(() => {
+        if (writing) {
+            dispatch({ type: "clear" });
+            return;
+        }
+        const parts = toStoryParts(parseDraft(draft));
+        dispatch({ type: "load", parts: forDisplay(parts), flags: toFlags(parts) });
+    }, [writing, draft]);
+
+    function handleTryAgain() {
+        if (story.edited && !window.confirm("Try again? The new draft will replace your edits.")) return;
+        tryAgain();
+    }
 
     const finishedWell = state.status === "done" && state.stopReason === "end_turn";
     const action = writing
         ? { label: "Stop", onClick: stop }
         : finishedWell
           ? undefined
-          : { label: "Try again", onClick: tryAgain };
+          : { label: "Try again", onClick: handleTryAgain };
 
-    const parts = toStoryParts(parseDraft(draft));
+    const canEdit = !writing && story.parts.length > 0;
+    const parts = canEdit ? story.parts : forDisplay(toStoryParts(parseDraft(draft)));
 
     return (
         <EditorScreen
@@ -74,8 +92,13 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
             status={statusFor(state)}
             voice={voices[brief.kind]}
             hasAiDraft={finishedWell}
-            parts={forDisplay(parts)}
-            flags={writing ? [] : toFlags(parts)}
+            canEdit={canEdit}
+            parts={parts}
+            flags={canEdit ? openFlags(story) : []}
+            selectedPartId={canEdit ? story.selectedPartId : null}
+            onSelectPart={(partId) => dispatch({ type: "select", partId })}
+            onEditPart={(partId, field, value) => dispatch({ type: "edit", partId, field, value })}
+            onClosePart={() => dispatch({ type: "close" })}
         />
     );
 }
