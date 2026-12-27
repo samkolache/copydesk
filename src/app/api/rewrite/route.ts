@@ -1,12 +1,21 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { buildPartPrompt, readPartRequest } from "@/lib/draft/buildPartPrompt";
+import { cachedSystem } from "@/lib/draft/cachedSystem";
 import { describeError } from "@/lib/draft/describeError";
 import { encodeEvent, type DraftEvent } from "@/lib/draft/draftEvents";
 import { loadPartInstructions, loadWritingFiles } from "@/lib/draft/loadWritingFiles";
+import { logError, logRequest } from "@/lib/draft/logRequest";
+import { createRateLimiter, getVisitor, tooManyRequests } from "@/lib/draft/rateLimit";
+
+export const maxDuration = 300;
 
 const client = new Anthropic();
+const secondsToWait = createRateLimiter({ limit: 10, windowMs: 60_000 });
 
 export async function POST(request: Request) {
+    const wait = secondsToWait(getVisitor(request.headers));
+    if (wait > 0) return tooManyRequests(wait);
+
     const input = readPartRequest(await request.json().catch(() => null));
     if (!input) {
         return Response.json({ error: "Couldn't read that request. Pick a part with some text, then try again." }, { status: 400 });
@@ -19,7 +28,7 @@ export async function POST(request: Request) {
         {
             model: "claude-opus-5-5",
             max_tokens: 16000,
-            system: prompt.system,
+            system: cachedSystem(prompt.system),
             messages: prompt.messages,
         },
         { signal: request.signal },
@@ -38,10 +47,15 @@ export async function POST(request: Request) {
 
             try {
                 const message = await stream.finalMessage();
+                logRequest("rewrite", message);
                 send({ type: "done", stopReason: message.stop_reason });
             } catch (error) {
-                if (cancelled || request.signal.aborted) return;
-                console.error(error);
+                if (cancelled || request.signal.aborted) {
+                    logRequest("rewrite", stream.currentMessage, "stopped");
+                    return;
+                }
+                logRequest("rewrite", stream.currentMessage, "failed");
+                logError("rewrite", error);
                 send({ type: "error", message: describeError(error) });
             }
             if (!cancelled) controller.close();
