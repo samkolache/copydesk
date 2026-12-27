@@ -1,8 +1,19 @@
+import type { RewriteTask } from "@/lib/draft/buildPartPrompt";
+import type { DraftKind } from "@/lib/draft/buildPrompt";
+import { checkSuggestion } from "./checkSuggestion";
 import { findFlags, partFields } from "./findFlags";
 import type { Flag, StoryPart } from "./placeholderStory";
 import { wholeWords } from "./wholeWords";
 
 export type PartField = (typeof partFields)[number];
+
+export type Rewrite = {
+    partId: string;
+    task: RewriteTask;
+    kind: DraftKind;
+    source: StoryPart;
+    text: string;
+} & ({ status: "writing" | "done" | "stopped" } | { status: "error"; message: string });
 
 export type StoryState = {
     parts: StoryPart[];
@@ -11,6 +22,7 @@ export type StoryState = {
     selectedPartId: string | null;
     past: StoryPart[][];
     typingIn: string | null;
+    rewrite: Rewrite | null;
 };
 
 export type StoryAction =
@@ -25,7 +37,14 @@ export type StoryAction =
     | { type: "keep"; flagId: string }
     | { type: "acceptAll" }
     | { type: "discardAll" }
-    | { type: "undo" };
+    | { type: "undo" }
+    | { type: "rewriteStart"; partId: string; task: RewriteTask; kind: DraftKind }
+    | { type: "rewriteText"; text: string }
+    | { type: "rewriteDone" }
+    | { type: "rewriteStop" }
+    | { type: "rewriteError"; message: string }
+    | { type: "rewriteAccept" }
+    | { type: "rewriteReject" };
 
 export const emptyStory: StoryState = {
     parts: [],
@@ -34,6 +53,7 @@ export const emptyStory: StoryState = {
     selectedPartId: null,
     past: [],
     typingIn: null,
+    rewrite: null,
 };
 
 const blankHeadline: StoryPart = { id: "headline", kind: "headline", name: "Headline", text: "" };
@@ -41,7 +61,12 @@ const blankSubhead: StoryPart = { id: "subhead", kind: "subhead", name: "Subhead
 
 function withParts(state: StoryState, parts: StoryPart[]): StoryState {
     const found = new Set(findFlags(parts, state.draftFlags).map((flag) => flag.id));
-    return { ...state, parts, keptFlagIds: state.keptFlagIds.filter((id) => found.has(id)) };
+    return {
+        ...state,
+        parts,
+        keptFlagIds: state.keptFlagIds.filter((id) => found.has(id)),
+        rewrite: parts.some((part) => part.id === state.rewrite?.partId) ? state.rewrite : null,
+    };
 }
 
 function change(state: StoryState, parts: StoryPart[]): StoryState {
@@ -154,7 +179,46 @@ export function storyReducer(state: StoryState, action: StoryAction): StoryState
                 typingIn: null,
             };
         }
+        case "rewriteStart": {
+            const source = state.parts.find((part) => part.id === action.partId);
+            if (!source) return state;
+            const { partId, task, kind } = action;
+            return { ...state, rewrite: { partId, task, kind, source, text: "", status: "writing" } };
+        }
+        case "rewriteText":
+            if (state.rewrite?.status !== "writing") return state;
+            return { ...state, rewrite: { ...state.rewrite, text: state.rewrite.text + action.text } };
+        case "rewriteDone":
+            if (state.rewrite?.status !== "writing") return state;
+            return { ...state, rewrite: { ...state.rewrite, text: state.rewrite.text.trim(), status: "done" } };
+        case "rewriteStop":
+            if (state.rewrite?.status !== "writing") return state;
+            return { ...state, rewrite: { ...state.rewrite, status: "stopped" } };
+        case "rewriteError":
+            if (state.rewrite?.status !== "writing") return state;
+            return { ...state, rewrite: { ...state.rewrite, status: "error", message: action.message } };
+        case "rewriteAccept": {
+            const { rewrite } = state;
+            const target = state.parts.find((part) => part.id === rewrite?.partId);
+            if (!rewrite || !target || !canAcceptRewrite(rewrite, target)) return state;
+            const parts = state.parts.map((part) => (part === target ? { ...accept(part), text: rewrite.text } : part));
+            return { ...change(state, parts), rewrite: null };
+        }
+        case "rewriteReject":
+            return { ...state, rewrite: null };
     }
+}
+
+export function isOutOfDate(rewrite: Rewrite, part: StoryPart) {
+    return partFields.some((field) => part[field] !== rewrite.source[field]);
+}
+
+export function rewriteProblems({ status, source, text, kind }: Rewrite): string[] {
+    return status === "done" ? checkSuggestion(source, text, kind) : [];
+}
+
+export function canAcceptRewrite(rewrite: Rewrite, part: StoryPart) {
+    return rewrite.status === "done" && !isOutOfDate(rewrite, part) && rewriteProblems(rewrite).length === 0;
 }
 
 export function hasSuggestions(parts: StoryPart[]) {

@@ -6,6 +6,7 @@ import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { emptyStory, hasSuggestions, openFlags, storyReducer } from "./storyReducer";
 import { forDisplay, toFlags, toStoryParts } from "./toStory";
+import { useRewrite } from "./useRewrite";
 
 type PageEditorProps = DraftBrief & {
     date: { iso: string; label: string };
@@ -56,6 +57,7 @@ function bannerFor(state: DraftStreamState) {
 export default function PageEditor({ date, ...brief }: PageEditorProps) {
     const { state, draft, writing, stop, tryAgain } = useDraftStream(brief);
     const [story, dispatch] = useReducer(storyReducer, emptyStory);
+    const { askForRewrite, stopRewrite } = useRewrite(story, dispatch, brief.kind);
     const finishedWell = state.status === "done" && state.stopReason === "end_turn";
 
     useEffect(() => {
@@ -105,6 +107,11 @@ export default function PageEditor({ date, ...brief }: PageEditorProps) {
             onAcceptAll={() => dispatch({ type: "acceptAll" })}
             onDiscardAll={() => dispatch({ type: "discardAll" })}
             onUndo={() => dispatch({ type: "undo" })}
+            rewrite={story.rewrite}
+            onRewrite={askForRewrite}
+            onStopRewrite={stopRewrite}
+            onAcceptRewrite={() => dispatch({ type: "rewriteAccept" })}
+            onRejectRewrite={() => dispatch({ type: "rewriteReject" })}
         />
     );
 }
