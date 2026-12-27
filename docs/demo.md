@@ -48,9 +48,9 @@ Click **Write my draft**.
 
 **Say:** "My text doesn't change until I accept. Code checks the suggestion first, and if I edit the paragraph while the AI is working, the suggestion is marked out of date."
 
-**If the suggestion fails a check:** **Accept** stays off, for example when a paragraph is cut to one sentence. Point out that the code check blocked it, or click **Try another**.
+**If the suggestion fails a check:** **Accept** stays off, for example when a paragraph is cut to one sentence. Point out that the code check blocked it, then click **Reject** (or **Try another**, and accept or reject that one). **Send** stays off while a suggestion is open. After **Reject**, don't click **Undo**: the paragraph never changed, so it would undo **Accept all** instead.
 
-**If the AI is down:** skip this step and spend longer on the next one.
+**If the AI is down:** click **Reject** first if a suggestion is still open, then skip this step and spend longer on the next one.
 
 ### 3:30 Catch a problem (45 seconds)
 
@@ -76,6 +76,8 @@ Click **Write my draft**.
 When either one is built, update the close too, and trim other steps to stay at 5 minutes.
 
 ## If something fails
+
+The `/editor` tab has its own story. Whenever you switch to it, click **Accept all** there first, or **Send** stays off.
 
 | Problem | What to do |
 |---|---|
