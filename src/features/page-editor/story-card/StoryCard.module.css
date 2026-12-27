@@ -3,7 +3,7 @@
     flex-direction: column;
     width: 100%;
     max-width: var(--draft-width);
-    padding: var(--space-48) var(--space-48) var(--space-32);
+    padding: var(--space-24) var(--space-8);
     border-radius: var(--radius-card);
     background-color: var(--color-surface);
     color: var(--color-text);
@@ -30,6 +30,15 @@
     margin-top: var(--space-8);
 }
 
+.pinned {
+    position: sticky;
+    top: 0;
+    z-index: var(--layer-pinned);
+    margin: 0 calc(-1 * var(--space-8)) calc(-1 * var(--space-8));
+    padding: var(--space-8);
+    background-color: var(--color-surface);
+}
+
 .banner {
     flex: 1;
 }
@@ -41,8 +50,7 @@
 .part {
     position: relative;
     display: block;
-    width: calc(100% + 2 * var(--space-12));
-    margin-inline: calc(-1 * var(--space-12));
+    width: 100%;
     padding: var(--space-4) var(--space-12);
     border: none;
     border-radius: var(--radius-control);
@@ -114,8 +122,8 @@
 
 .headline {
     margin-top: var(--space-16);
-    font-size: calc(var(--font-size-large-title) * 10 / 7);
-    line-height: 1.1;
+    font-size: var(--font-size-story-headline);
+    line-height: var(--line-height-story-headline);
     font-weight: var(--font-weight-large-title);
 }
 
@@ -245,18 +253,31 @@
     background-color: var(--color-fill-hover);
 }
 
-@media (max-width: 700px) {
+@media (pointer: coarse) {
+    .part:not(.read) {
+        min-height: var(--control-size);
+    }
+}
+
+@media (--tablet) {
     .card {
-        padding: var(--space-24) var(--space-8);
+        padding: var(--space-24);
+    }
+
+    .pinned {
+        position: static;
+        margin: var(--space-8) 0 0;
+        padding: 0;
     }
 
     .part {
-        width: 100%;
-        margin-inline: 0;
+        width: calc(100% + 2 * var(--space-12));
+        margin-inline: calc(-1 * var(--space-12));
     }
+}
 
-    .headline {
-        font-size: var(--font-size-large-title);
-        line-height: var(--line-height-large-title);
+@media (--desktop) {
+    .card {
+        padding: var(--space-48) var(--space-48) var(--space-32);
     }
 }

@@ -11,7 +11,7 @@
 .regular {
     --height: var(--track-height);
     --gap: var(--track-padding);
-    --padding-x: var(--segment-padding-x);
+    --padding-x: var(--segment-padding-x-small);
 
     font-size: var(--font-size-body);
     line-height: var(--line-height-body);
@@ -28,9 +28,9 @@
     font-weight: var(--font-weight-subhead);
 }
 
-@media (max-width: 400px) {
+@media (--tablet) {
     .regular {
-        --padding-x: var(--segment-padding-x-small);
+        --padding-x: var(--segment-padding-x);
     }
 }
 

@@ -1,6 +1,6 @@
 # Accessibility
 
-What was checked for SAM-96, how AI streaming is announced, and what isn't fixed yet.
+What was checked for SAM-96 and SAM-97, how AI streaming is announced, and what isn't fixed yet.
 
 ## How streaming is announced
 
@@ -34,11 +34,20 @@ The editor has one hidden live region (`role="status"`) in `EditorScreen`. It sa
 |---|---|
 | Streaming, tidying or a finished suggestion | Nowhere. It stays where it was. |
 | The draft is ready and Stop, which had focus, goes away | The story's banner |
-| Selecting or adding a part | The heading in the sidebar |
+| Selecting or adding a part | The heading in the sidebar, or in the bottom sheet on a phone |
+| Opening the bottom sheet from the bar | The sheet's heading |
+| Closing the sheet's overview | The Checks button in the bar |
 | Done or Escape | The same part in the story |
 | Show me | The part in the story |
 | Send is blocked or fails | The final check's banner, just above what needs fixing |
 | Send works | The "Sent" banner, at the top of the finished story |
+
+## The bottom sheet on phones
+
+- It has `role="dialog"`, `aria-modal` and the name "Review", only while it is open over the story. Otherwise it is a `complementary` landmark.
+- Tab stays inside while it is open. Done, Escape and a tap outside close it.
+- The live region sits inside the same element, because a screen reader can ignore everything outside a modal dialog.
+- On touch screens, buttons, links in the header, fields and story parts are at least 44 by 44px.
 
 ## What was checked
 
@@ -61,6 +70,7 @@ The editor has one hidden live region (`role="status"`) in `EditorScreen`. It sa
 
 ## Not fixed or not checked yet
 
+- The bottom sheet and the keyboard handling haven't been tried on a real phone, only in Chromium's phone mode, which has no on-screen keyboard.
 - **VoiceOver hasn't been tested by a person.** The tests check the live region's text, not what is spoken. Do this before relying on it.
 - Some screen readers may skip content inside an `aria-busy` article. Stop is inside it. It can always be reached with Tab.
 - Moving a part up or down isn't announced.

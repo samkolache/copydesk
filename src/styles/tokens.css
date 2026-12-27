@@ -1,3 +1,5 @@
+@custom-media --tablet (min-width: 735px);
+@custom-media --desktop (min-width: 1069px);
 
 :root {
   color-scheme: light dark;
@@ -32,6 +34,7 @@
   --color-approved-tint: color-mix(in srgb, var(--color-approved-text) 8%, var(--color-surface));
   --color-error-tint: color-mix(in srgb, var(--color-error-text) 8%, var(--color-surface));
   --color-error-surface: light-dark(#FFF2F4, #2E1F21);
+  --color-scrim: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 60%));
 
 
   --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -39,6 +42,9 @@
   --font-size-large-title: 1.75rem;
   --line-height-large-title: 2rem;
   --font-weight-large-title: 600;
+
+  --font-size-story-headline: 1.75rem;
+  --line-height-story-headline: 2rem;
 
   --font-size-title: 1.3125rem;
   --line-height-title: 1.5625rem;
@@ -76,7 +82,10 @@
 
   --content-width: 680px;
   --draft-width: 760px;
-  --sidebar-width: 380px;
+  --sidebar-width: 320px;
+  --sheet-height: 80dvh;
+  --bar-height: 69px;
+  --keyboard-height: 0px;
   --letter-spacing-eyebrow: 0.04em;
 
   
@@ -111,8 +120,27 @@
   --step-glow-width: 4px;
 
 
+  --layer-pinned: 1;
+  --layer-bar: 2;
+  --layer-sheet: 3;
+
   --duration-fast: 150ms; 
   --duration-slow: 250ms; 
+}
+
+@media (--tablet) {
+  :root {
+    --font-size-story-headline: 2rem;
+    --line-height-story-headline: 2.25rem;
+  }
+}
+
+@media (--desktop) {
+  :root {
+    --font-size-story-headline: 2.5rem;
+    --line-height-story-headline: 2.75rem;
+    --sidebar-width: 380px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
