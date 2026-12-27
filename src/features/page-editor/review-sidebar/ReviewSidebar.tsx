@@ -351,32 +351,30 @@ function Overview({
                 value={tab}
                 onChange={onTabChange}
             />
+            <SendCheckResult
+                sendCheck={sendCheck}
+                sendCheckRef={sendCheckRef}
+                flags={flags}
+                canSend={canSend}
+                onSend={handleSend}
+            />
             {tab === "checks" ? (
-                <>
-                    <SendCheckResult
-                        sendCheck={sendCheck}
-                        sendCheckRef={sendCheckRef}
-                        flags={flags}
-                        canSend={canSend}
-                        onSend={handleSend}
-                    />
-                    {!isChecking && (
-                        <>
-                            <ReviewRequest
-                                review={review}
-                                canReview={canReview}
-                                unreviewed={unreviewed}
-                                onReview={onReview}
-                            />
-                            <NeedsInput
-                                flags={flags}
-                                onUseSuggestion={handleUse}
-                                onKeepFlag={handleKeep}
-                                onShowPart={onShowPart}
-                            />
-                        </>
-                    )}
-                </>
+                !isChecking && (
+                    <>
+                        <ReviewRequest
+                            review={review}
+                            canReview={canReview}
+                            unreviewed={unreviewed}
+                            onReview={onReview}
+                        />
+                        <NeedsInput
+                            flags={flags}
+                            onUseSuggestion={handleUse}
+                            onKeepFlag={handleKeep}
+                            onShowPart={onShowPart}
+                        />
+                    </>
+                )
             ) : (
                 <AskAi
                     chat={chat}

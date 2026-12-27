@@ -194,6 +194,26 @@ it.each([
     expect(article()).toHaveTextContent("Sent.");
 });
 
+it.each([
+    [
+        "a finding",
+        () => Response.json({ findings: [{ partId: "headline", words: "Northfold Buds", type: "legal", why: "may need proof." }] }),
+        "Fix these before you send.",
+    ],
+    ["an error", () => Response.json({ error: "The AI is busy." }, { status: 502 }), "Your story wasn’t sent. The AI is busy."],
+])("shows and focuses the final check's Banner on the Ask AI tab after %s", async (_, response, message) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    startCleanStory();
+    press("Send");
+    fireEvent.click(sidebar().getByRole("radio", { name: "Ask AI" }));
+    await answer(response());
+    expect(sidebar().getByRole("radio", { name: "Ask AI" })).toBeChecked();
+    const banner = sidebar().getByText(message);
+    expect(banner).toBeVisible();
+    expect(banner).toHaveFocus();
+    expect(article()).not.toHaveTextContent("Sent.");
+});
+
 it("groups the checks by what the writer has to do", () => {
     render(<PlaceholderEditor />);
     const words = (group: string) =>
