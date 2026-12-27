@@ -1,32 +1,39 @@
 "use client";
 import { useReducer } from "react";
+import { aiDraft, yourDraft } from "./draftMessages";
 import EditorScreen from "./EditorScreen";
 import { placeholderStory } from "./placeholderStory";
-import { emptyStory, openFlags, storyReducer } from "./storyReducer";
+import { emptyStory, hasSuggestions, openFlags, storyReducer } from "./storyReducer";
 
 const { kindLabel, date, voice, parts, flags } = placeholderStory;
 
 export default function PlaceholderEditor() {
-    const [story, dispatch] = useReducer(storyReducer, { ...emptyStory, parts, flags });
+    const [story, dispatch] = useReducer(
+        storyReducer,
+        storyReducer(emptyStory, { type: "load", parts, flags, cutOff: false }),
+    );
+    const messages = hasSuggestions(story.parts) ? aiDraft : yourDraft;
 
     return (
         <EditorScreen
             kindLabel={kindLabel}
             date={date}
-            banner={{
-                variant: "primary",
-                text: "This is an AI draft. Read it through, then Accept all, or click any part to check it first.",
-            }}
-            status="Read the draft. Accept all, or click a part to check it first."
+            banner={messages.banner}
+            status={messages.status}
             voice={voice}
-            hasAiDraft
             canEdit
+            canUndo={story.past.length > 0}
             parts={story.parts}
             flags={openFlags(story)}
             selectedPartId={story.selectedPartId}
             onSelectPart={(partId) => dispatch({ type: "select", partId })}
             onEditPart={(partId, field, value) => dispatch({ type: "edit", partId, field, value })}
             onClosePart={() => dispatch({ type: "close" })}
+            onAcceptPart={(partId) => dispatch({ type: "accept", partId })}
+            onRejectPart={(partId) => dispatch({ type: "reject", partId })}
+            onAcceptAll={() => dispatch({ type: "acceptAll" })}
+            onDiscardAll={() => dispatch({ type: "discardAll" })}
+            onUndo={() => dispatch({ type: "undo" })}
         />
     );
 }

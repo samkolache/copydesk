@@ -1,18 +1,30 @@
 import { describe, expect, it } from "vitest";
 import type { Flag, StoryPart } from "./placeholderStory";
-import { emptyStory, openFlags, storyReducer, type StoryState } from "./storyReducer";
+import { emptyStory, openFlags, storyReducer, type StoryAction, type StoryState } from "./storyReducer";
 
 const parts: StoryPart[] = [
     { id: "headline", kind: "headline", name: "Headline", text: "Meet Northfold Buds" },
     { id: "quote", kind: "quote", name: "Quote", text: "We love them", attribution: "[NAME]" },
 ];
 const flags: Flag[] = [{ id: "name", partId: "quote", type: "toFill", words: "[NAME]", why: "needs a name." }];
-const loaded: StoryState = { parts, flags, selectedPartId: null, edited: false };
+const loaded: StoryState = { parts, flags, selectedPartId: null, past: [], typingIn: null };
+const suggested = storyReducer(emptyStory, { type: "load", parts, flags, cutOff: false });
+
+const run = (state: StoryState, ...actions: StoryAction[]) => actions.reduce(storyReducer, state);
+const suggestions = (state: StoryState) => state.parts.map((part) => part.suggestion);
 
 describe("storyReducer", () => {
-    it("loads a story, dropping the old selection and edits", () => {
-        const old = { ...loaded, selectedPartId: "quote", edited: true };
-        expect(storyReducer(old, { type: "load", parts, flags })).toEqual(loaded);
+    it("loads parts as suggestions, dropping the old selection and undo steps", () => {
+        const old = { ...loaded, selectedPartId: "quote", past: [parts] };
+        const next = storyReducer(old, { type: "load", parts, flags, cutOff: false });
+        expect(next).toEqual(suggested);
+        expect(next.past).toEqual([]);
+        expect(suggestions(next)).toEqual(["finished", "finished"]);
+    });
+
+    it("marks the last part as unfinished when the draft was cut off", () => {
+        const next = storyReducer(emptyStory, { type: "load", parts, flags, cutOff: true });
+        expect(suggestions(next)).toEqual(["finished", "unfinished"]);
     });
 
     it("clears back to the empty story", () => {
@@ -38,13 +50,94 @@ describe("storyReducer", () => {
         const next = storyReducer(loaded, { type: "edit", partId: "quote", field: "attribution", value: "Ana" });
         expect(next.parts[1]).toEqual({ ...parts[1], attribution: "Ana" });
         expect(next.parts[0]).toBe(parts[0]);
-        expect(next.edited).toBe(true);
+        expect(next.past).toEqual([parts]);
         expect(loaded.parts[1].attribution).toBe("[NAME]");
     });
 
     it("closes the selected part and keeps its edits", () => {
-        const edited = { ...loaded, selectedPartId: "quote", edited: true };
+        const edited = { ...loaded, selectedPartId: "quote", past: [parts] };
         expect(storyReducer(edited, { type: "close" })).toEqual({ ...edited, selectedPartId: null });
+    });
+});
+
+describe("accept, reject and undo", () => {
+    it("accepts one part and leaves the others as suggestions", () => {
+        const next = run(suggested, { type: "accept", partId: "headline" });
+        expect(suggestions(next)).toEqual([undefined, "finished"]);
+        expect(run(next, { type: "undo" })).toEqual(suggested);
+    });
+
+    it("removes a rejected part, closes it, and brings it back with undo", () => {
+        const next = run(suggested, { type: "select", partId: "quote" }, { type: "reject", partId: "quote" });
+        expect(next.parts.map((part) => part.id)).toEqual(["headline"]);
+        expect(next.selectedPartId).toBeNull();
+        expect(run(next, { type: "undo" })).toEqual(suggested);
+    });
+
+    it("leaves an empty headline when the headline is rejected", () => {
+        const next = run(suggested, { type: "reject", partId: "headline" });
+        expect(next.parts[0]).toEqual({ ...parts[0], text: "" });
+    });
+
+    it("leaves an empty headline and subhead when the only part is rejected", () => {
+        const only = storyReducer(emptyStory, { type: "load", parts: [parts[1]], flags, cutOff: false });
+        const next = run(only, { type: "reject", partId: "quote" });
+        expect(next.parts.map((part) => [part.kind, part.text])).toEqual([["headline", ""], ["subhead", ""]]);
+    });
+
+    it("accepts every finished suggestion but not an unfinished one", () => {
+        const cutOff = storyReducer(emptyStory, { type: "load", parts, flags, cutOff: true });
+        const next = run(cutOff, { type: "acceptAll" });
+        expect(suggestions(next)).toEqual([undefined, "unfinished"]);
+        expect(run(next, { type: "undo" })).toEqual(cutOff);
+        expect(suggestions(run(next, { type: "accept", partId: "quote" }))).toEqual([undefined, undefined]);
+    });
+
+    it("discards every suggestion, keeps accepted parts, and leaves a headline and subhead", () => {
+        const accepted = run(suggested, { type: "accept", partId: "quote" });
+        const next = run(accepted, { type: "discardAll" });
+        expect(next.parts.map((part) => [part.kind, part.text])).toEqual([
+            ["headline", ""],
+            ["subhead", ""],
+            ["quote", "We love them"],
+        ]);
+        expect(suggestions(next)).toEqual([undefined, undefined, undefined]);
+        expect(run(next, { type: "undo" })).toEqual(accepted);
+    });
+
+    it("undoes typing in one field as one change", () => {
+        const type = (value: string): StoryAction => ({ type: "edit", partId: "headline", field: "text", value });
+        const next = run(loaded, type("H"), type("Hi"), type("Hi!"));
+        expect(next.parts[0].text).toBe("Hi!");
+        expect(next.past).toHaveLength(1);
+        expect(run(next, { type: "undo" })).toEqual(loaded);
+    });
+
+    it("starts a new change when typing moves to another field or part, or follows an undo", () => {
+        const headline: StoryAction = { type: "edit", partId: "headline", field: "text", value: "A" };
+        const quote: StoryAction = { type: "edit", partId: "quote", field: "text", value: "B" };
+        const name: StoryAction = { type: "edit", partId: "quote", field: "attribution", value: "C" };
+        expect(run(loaded, headline, quote, name).past).toHaveLength(3);
+        expect(run(loaded, headline, { type: "close" }, headline).past).toHaveLength(2);
+        expect(run(loaded, headline, quote, { type: "undo" }, headline).past).toHaveLength(2);
+    });
+
+    it("adds no undo step when there is nothing to change", () => {
+        expect(run(loaded, { type: "undo" })).toBe(loaded);
+        expect(run(loaded, { type: "acceptAll" })).toBe(loaded);
+        expect(run(loaded, { type: "discardAll" })).toBe(loaded);
+        expect(run(loaded, { type: "accept", partId: "quote" })).toBe(loaded);
+        expect(run(loaded, { type: "reject", partId: "quote" })).toBe(loaded);
+    });
+
+    it("closes the selected part when undo removes it", () => {
+        const next = run(
+            suggested,
+            { type: "discardAll" },
+            { type: "select", partId: "subhead" },
+            { type: "undo" },
+        );
+        expect(next.selectedPartId).toBeNull();
     });
 });
 

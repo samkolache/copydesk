@@ -57,3 +57,6 @@ next-env.d.ts
 # component notes and preview pages (local only)
 /specs/
 /src/app/preview/
+
+# local ticket log
+/FINISH-LOG.md

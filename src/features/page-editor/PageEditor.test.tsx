@@ -38,7 +38,7 @@ it("locks parts while AI writes and unlocks them after", () => {
     expect(screen.getByRole("button", { name: "Meet Northfold Buds" })).toBeDisabled();
     mockStream("stopped");
     rerender(editor());
-    expect(screen.getByRole("button", { name: "Meet Northfold Buds" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /AI suggestion.*Meet Northfold Buds/ })).toBeEnabled();
 });
 
 it("asks before Try again only when there are edits", () => {
@@ -49,9 +49,18 @@ it("asks before Try again only when there are edits", () => {
     expect(confirm).not.toHaveBeenCalled();
     expect(tryAgain).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Meet Northfold Buds" }));
+    fireEvent.click(screen.getByRole("button", { name: /AI suggestion.*Meet Northfold Buds/ }));
     fireEvent.change(screen.getByLabelText("Text"), { target: { value: "My headline" } });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(tryAgain).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a cut-off part out of Accept all and lets it be accepted alone", () => {
+    mockStream("stopped");
+    render(editor());
+    expect(screen.queryByRole("button", { name: "Accept all" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /AI suggestion.*Meet Northfold Buds/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(screen.getByText("This is your draft. Click any part to edit it.")).toBeInTheDocument();
 });
