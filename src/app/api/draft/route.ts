@@ -13,10 +13,6 @@ export const maxDuration = 300;
 const client = new Anthropic();
 const secondsToWait = createRateLimiter({ limit: 5, windowMs: 60_000 });
 
-function badRequest(message: string) {
-    return Response.json({ error: message }, { status: 400 });
-}
-
 export async function POST(request: Request) {
     const wait = secondsToWait(getVisitor(request.headers));
     if (wait > 0) return tooManyRequests(wait);
@@ -24,7 +20,7 @@ export async function POST(request: Request) {
     const form = await request.formData();
 
     const read = await readBrief(form);
-    if ("problem" in read) return badRequest(read.problem);
+    if ("problem" in read) return Response.json({ error: read.problem }, { status: read.status });
 
     const writingFiles = await loadWritingFiles();
     const prompt = buildPrompt(read.brief, writingFiles);
