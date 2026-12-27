@@ -65,6 +65,14 @@ it("keeps a cut-off part out of Accept all and lets it be accepted alone", () =>
     expect(screen.getByText("This is your draft. Click any part to edit it.")).toBeInTheDocument();
 });
 
+it("shows the server's message in the banner when the brief is too long", async () => {
+    const actual = await vi.importActual<typeof import("@/hooks/useDraftStream")>("@/hooks/useDraftStream");
+    vi.mocked(useDraftStream).mockImplementation(actual.useDraftStream);
+    vi.stubGlobal("fetch", async () => Response.json({ error: "This brief is too long." }, { status: 413 }));
+    render(editor());
+    expect(await screen.findByText("This brief is too long.")).toBeInTheDocument();
+});
+
 describe("tidying a finished draft", () => {
     const written = "# Meet Northfold Buds\nThey empower people to listen. They connect on their own.";
     const fetchMock = vi.fn<typeof fetch>();

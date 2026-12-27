@@ -570,6 +570,14 @@ describe("tidying the draft", () => {
         expect(touched.parts[1].text).toContain("empower");
     });
 
+    it("hides the AI's own style point, but shows it when the writer asks for a review", () => {
+        const quibble: Finding = { partId: "a", words: "on their own", type: "style", why: "is vague." };
+        const next = run(tidying, done(fix, quibble));
+        expect(openFlags(next)).toEqual([]);
+        const reviewed = run(next, { type: "reviewStart" }, { type: "reviewDone", findings: [quibble] });
+        expect(openFlags(reviewed)).toMatchObject([{ words: "on their own", type: "style", source: "ai" }]);
+    });
+
     it("keeps a claim to confirm when a later review doesn't mention it", () => {
         const next = run(tidying, done(claim), { type: "reviewStart" }, { type: "reviewDone", findings: [] });
         expect(openFlags(next).map((flag) => flag.words)).toContain("connect on their own");

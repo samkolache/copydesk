@@ -54,6 +54,10 @@ function followFix(claims: Finding[], finding: Finding, part: StoryPart): Findin
     return allThere ? next : null;
 }
 
+function isTaste({ type, words }: Finding) {
+    return type === "style" && findBannedWords(words).length === 0;
+}
+
 export function tidyDraft(parts: StoryPart[], findings: Finding[], kind: DraftKind) {
     const everyday = everydayWords(parts.flatMap((part) => partFields.map((field) => part[field] ?? "")));
     const unfixed: Finding[] = [];
@@ -66,7 +70,7 @@ export function tidyDraft(parts: StoryPart[], findings: Finding[], kind: DraftKi
         const movedClaims = fixed && followFix(claims, finding, fixed);
 
         if (!fixed || !movedClaims) {
-            unfixed.push({ ...finding, suggestion: undefined });
+            if (!isTaste(finding)) unfixed.push({ ...finding, suggestion: undefined });
             continue;
         }
         claims = movedClaims;

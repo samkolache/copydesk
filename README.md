@@ -114,7 +114,7 @@ When a draft finishes, the page says "Tidying up the draft" and sends it to `/ap
 - **Fix:** rule breaks the AI made, such as a banned word or hype. Each one comes with replacement words, so there's no second call. `tidyDraft` swaps them in.
 - **Confirm:** claims that need proof, or that the AI made up because they aren't in the brief. These become flags for the writer.
 
-Code checks each fix before using it. `keepsFacts` throws away one that changes a placeholder, number, name, quote or limit such as "up to". A fix that breaks another rule or reads badly is thrown away too. The original words then stay, with a normal flag.
+Code checks each fix before using it. `keepsFacts` throws away one that changes a placeholder, number, name, quote or limit such as "up to". A fix that breaks another rule or reads badly is thrown away too. The original words then stay. A banned word or hype still gets a flag, but a style point that's only a matter of taste is dropped, so the writer never sees the AI quibbling with its own draft. **Review with AI** still shows style points, because she asked for them.
 
 The writer can click **Stop**, and the check gives up after 30 seconds. If it stops or fails, the draft is kept as it was, and **Checks** says that some claims may be missing. A draft that was stopped, cut off or refused isn't checked at all.
 
@@ -158,7 +158,7 @@ The checks are plain code, so they don't cost an AI call. `findFlags` runs again
 ### Keeping it safe and cheap
 
 - **Rate limits:** each visitor can ask for 5 drafts, 10 rewrites, 5 reviews and 10 chat questions a minute. Cleaning up a draft counts as a review. The count is kept in memory, so each server instance has its own.
-- **Size limits:** the story in a review request can be at most 50,000 characters. In the chat, a question can be at most 1,000 characters and the story 50,000. The browser sends the latest 20 exchanges, up to 40,000 characters, and the server turns away anything bigger.
+- **Size limits:** the brief (product name and details together) can be at most 50,000 characters, both for a draft and for its cleanup. Both routes use `maxBriefLength` in `readBrief.ts`, and check it before calling the AI. The story in a review request can be at most 50,000 characters. In the chat, a question can be at most 1,000 characters and the story 50,000. The browser sends the latest 20 exchanges, up to 40,000 characters, and the server turns away anything bigger.
 - **Prompt caching:** the system prompt is marked for caching, because the skill files are long and rarely change.
 - **Logs:** the server logs token counts, stop reasons and error types. It never logs the copy, the brief, the chat or the key.
 
