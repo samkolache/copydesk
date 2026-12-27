@@ -106,3 +106,30 @@ it("turns away a draft check with no brief or no story", async () => {
     expect((await cleanup({ kind: "newsroom", product: "Aura", detail: "" })).status).toBe(400);
     expect(create).not.toHaveBeenCalled();
 });
+
+it("turns away a brief over the limit without calling the AI, even with no Content-Length", async () => {
+    const { POST } = await import("./route");
+    const send = (detail: string) => {
+        const form = new FormData();
+        for (const [name, value] of Object.entries({ kind: "newsroom", product: "Aura", detail, story: goodBody })) {
+            form.append(name, value);
+        }
+        visitor++;
+        const request = new Request("http://localhost/api/review", {
+            method: "POST",
+            body: form,
+            headers: { "x-forwarded-for": `visitor-${visitor}` },
+        });
+        expect(request.headers.get("content-length")).toBeNull();
+        return POST(request);
+    };
+    const most = 50_000 - "Aura".length;
+
+    expect((await send("a".repeat(most + 1))).status).toBe(413);
+    expect((await send("a".repeat(3_000_000))).status).toBe(413);
+    expect(create).not.toHaveBeenCalled();
+
+    create.mockResolvedValue(reply(JSON.stringify({ findings: [finding] })));
+    expect((await send("a".repeat(most))).status).toBe(200);
+    expect(create).toHaveBeenCalledOnce();
+});

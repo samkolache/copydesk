@@ -114,6 +114,7 @@ describe("tidying a finished draft", () => {
 
     it.each([
         ["the AI is down", async () => Response.json({ error: "No" }, { status: 502 })],
+        ["the brief is too long", async () => Response.json({ error: "No" }, { status: 413 })],
         ["the connection drops", async () => Promise.reject(new Error("dropped"))],
     ])("shows the draft with a flag when %s", async (_, response) => {
         vi.spyOn(console, "error").mockImplementation(() => {});

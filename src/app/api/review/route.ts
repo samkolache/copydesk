@@ -14,6 +14,7 @@ export const maxDuration = 300;
 const client = new Anthropic();
 const secondsToWait = createRateLimiter({ limit: 5, windowMs: 60_000 });
 const maxBytesPerCharacter = 4;
+const maxBriefLength = 50_000;
 
 function problem(error: string, status: number) {
     return Response.json({ error }, { status });
@@ -21,6 +22,13 @@ function problem(error: string, status: number) {
 
 function tooLong() {
     return problem("This story is too long for an AI review. Shorten it, then try again.", 413);
+}
+
+function briefLength(form: FormData) {
+    return [form.get("product"), form.get("detail")].reduce(
+        (total, value) => total + (typeof value === "string" ? value.length : 0),
+        0,
+    );
 }
 
 export async function POST(request: Request) {
@@ -33,6 +41,10 @@ export async function POST(request: Request) {
     if (Number(request.headers.get("content-length")) > maxBytes) return tooLong();
 
     const form = isCleanup ? await request.formData().catch(() => new FormData()) : null;
+    if (form && briefLength(form) > maxBriefLength) {
+        return problem("This brief is too long for an AI review. Shorten it, then try again.", 413);
+    }
+
     const read = form && (await readBrief(form));
     if (read && "problem" in read) return problem(read.problem, 400);
 
